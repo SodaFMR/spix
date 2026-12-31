@@ -350,7 +350,9 @@ def dictation(font, t, cfg):
                       for i, s in enumerate(("ready", "recording", "transcribing", "done")))
     bubbles += f'<circle class="tap" cx="{n(bx)}" cy="{n(by)}" r="25" fill="{t["touch"]}" style="transform-origin:{n(bx)}px {n(by)}px"/>'
 
-    # Keyboard, cut by the lower edge
+    # Keyboard, cut by the lower edge. The bubble sits on its toolbar, where the keyboard has its own microphone
+    top = cfg["kb_top"]
+    strip = "".join(f"M{n(x)} {n(by - 11)}v22" for x in cfg["strip"])
     ky, kh, gap, side = cfg["kb_y"], cfg["key_h"], cfg["key_gap"], cfg["key_side"]
     kw = (W - 2 * side - 9 * gap) / 10
     keys, letters = [], []
@@ -365,7 +367,8 @@ def dictation(font, t, cfg):
            f".wave path{{fill:none;stroke:{t['accent']};stroke-width:3;stroke-linecap:round;transform-origin:inherit}}" + "".join(tl.css))
     return svg(W, H, "A dictation, from speech to typed text", css, (
         f'<clipPath id="p"><rect width="{W}" height="{H}" rx="{cfg["r"]}"/></clipPath><g clip-path="url(#p)">'
-        f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/><rect y="{ky}" width="{W}" height="{H - ky}" fill="{t["kb"]}"/>'
+        f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/><rect y="{top}" width="{W}" height="{H - top}" fill="{t["kb"]}"/>'
+        f'<path d="{strip}" stroke="{t["key"]}" stroke-width="2" stroke-linecap="round"/>'
         f'<g fill="{t["key"]}">{"".join(keys)}</g><g fill="{t["text2"]}">{"".join(letters)}</g>'
         f'<g class="all">{"".join(bars)}<g fill="{t["text2"]}">{"".join(raws)}</g>'
         f'<g fill="none" stroke="{t["text2"]}" stroke-width="1.6" stroke-dasharray="1">{"".join(marks)}</g>'
@@ -376,11 +379,11 @@ DICTATION = {
     "dictation": dict(w=880, h=404, margin=44, r=28, raw=25.4, final=33, pitch=6,
                       raw_rows=[range(11)], raw_y=[142], wave_y=[78], wave_h=64,
                       final_rows=[[0, 1, 2, 3, 4, 8, 9, 10]], final_y=[214],
-                      bubble=(808, 262), kb_y=306, key_h=46, key_gap=8, key_side=16, key_r=9),
+                      bubble=(830, 274), kb_top=240, strip=(280, 530), kb_y=306, key_h=46, key_gap=8, key_side=16, key_r=9),
     "dictation-mobile": dict(w=360, h=432, margin=22, r=24, raw=18.6, final=27, pitch=5.4,
                              raw_rows=[range(0, 5), range(5, 11)], raw_y=[82, 158], wave_y=[42, 118], wave_h=38,
                              final_rows=[[0, 1, 2, 3, 4], [8, 9, 10]], final_y=[214, 250],
-                             bubble=(312, 292), kb_y=336, key_h=44, key_gap=5, key_side=6, key_r=7),
+                             bubble=(326, 305), kb_top=273, strip=(100, 194), kb_y=336, key_h=44, key_gap=5, key_side=6, key_r=7),
 }
 
 

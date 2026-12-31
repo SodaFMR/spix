@@ -1,6 +1,6 @@
 # Spix
 
-Voice dictation for Android. When a keyboard is open, a bubble with a microphone appears above it. Tap it to record your voice, and tap it again to type the text in the active field.
+Voice dictation for Android. When a keyboard is open, a bubble with a microphone appears on it. Tap it to record your voice, and tap it again to type the text in the active field.
 
 <p>
 <picture>
@@ -9,7 +9,7 @@ Voice dictation for Android. When a keyboard is open, a bubble with a microphone
 </picture>
 </p>
 
-The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 135 kB. The interface is available in English and Spanish.
+The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 142 kB. The interface is available in English and Spanish.
 
 ## The path of a dictation
 
@@ -40,14 +40,16 @@ The bubble imitates HiLight, the light on the back of the Pixel 11 Pro. It uses 
 | <img src="docs/figures/bubble-error.svg" width="80" alt="Pink bubble with an exclamation mark"><br>Error | The dictation failed. A notice over the keyboard gives the reason. |
 | <img src="docs/figures/bubble-setup.svg" width="80" alt="Grey bubble with a yellow dot in the corner"><br>Not set up | The Groq key or the microphone permission is missing. |
 
-Drag the bubble to move it. Hold it to hide it until the keyboard closes.
+The bubble sits on the keyboard's own microphone, at the right end of Gboard's toolbar. Hold it to hide it until the keyboard closes.
+
+To put it somewhere else, choose “Free” under Position in the app's settings and drag it. It can go anywhere on the screen, also over the keys. On a keyboard without a toolbar, the fixed bubble covers part of a key, so “Free” works better there.
 
 ## Screens
 
 The screens follow the design of Android 17's Settings app. From Android 12 on, they take their colours from the phone's theme, in light and dark mode.
 
 <p>
-  <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the bubble above the keyboard">
+  <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the bubble on the keyboard's microphone">
   <img src="docs/screenshots/main.webp" width="32%" alt="Main screen of Spix with the dictation history">
   <img src="docs/screenshots/settings.webp" width="32%" alt="Settings screen of Spix">
 </p>
@@ -56,12 +58,29 @@ The screens follow the design of Android 17's Settings app. From Android 12 on, 
 
 Spix needs a phone with Android 8 or later.
 
-1. Download the APK of the [latest version](https://github.com/SodaFMR/spix/releases/latest) and open it on the phone.
+1. Download the APK of the [latest version](https://github.com/SodaFMR/spix/releases/latest) and open it on the phone. If the phone blocks it, see [below](#if-the-phone-blocks-the-installation).
 2. Create a key in the [Groq console](https://console.groq.com/keys) and save it in the app.
 3. Allow the microphone.
 4. Turn on the accessibility service. The app uses it to know when a keyboard is open and to type the text.
 
-If Android shows “Restricted setting” in the last step, open Settings, Apps, Spix, tap the three dots and choose “Allow restricted settings”.
+The first time, Android 13 and later deny access to the accessibility service, because the app does not come from a store. The main screen of Spix shows how to allow it, step by step:
+
+1. Tap “Turn on” in Spix and then “Spix dictation bubble” in Android's list. Android says that the app was denied access. Close the message.
+2. Go back to Spix and tap “Open Spix's app info”. Tap the three dots at the top and choose “Allow restricted settings”. The three dots only appear after the refusal in step 1.
+3. Go back to Spix, tap “Turn on” again and turn on the switch.
+
+### If the phone blocks the installation
+
+Play Protect [blocks apps](https://developers.google.com/android/play-protect/warning-dev-guidance) that use the accessibility service when they are downloaded with a browser, a messaging app or a file manager. There are two ways to install Spix:
+
+- **On the phone.** Open Google Play, tap your profile picture, “Play Protect” and the settings icon, and turn off “Scan apps with Play Protect”. Install Spix and turn the scan on again. While it is off, Google does not check the apps you install.
+- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.6.0.apk`. This way is not one of the sources that Play Protect blocks.
+
+On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/) also stops the installation. It is in Settings, Security and privacy.
+
+The same block can appear when updating. The app explains it in Settings, under “Update Spix”.
+
+### If there is another copy
 
 Android rejects the installation if the phone already has a copy signed with another key. In that case, uninstall the old copy first. That also deletes the Groq key and the history.
 
@@ -116,6 +135,7 @@ Each version has a tag in Git.
 | [`v0.3.0`](https://github.com/SodaFMR/spix/compare/v0.2.0...v0.3.0) | The name Spix, screens with the Android 17 design and a bubble with relief |
 | [`v0.4.0`](https://github.com/SodaFMR/spix/compare/v0.3.0...v0.4.0) | Interface in English and Spanish, and the repository in English |
 | [`v0.5.0`](https://github.com/SodaFMR/spix/compare/v0.4.0...v0.5.0) | Bubble with the light of HiLight, and the MIT license |
+| [`v0.6.0`](https://github.com/SodaFMR/spix/compare/v0.5.0...v0.6.0) | Bubble fixed on the keyboard's microphone, and steps for the parts of the setup that Android blocks |
 
 All versions share the internal identifier `es.vidaqr.freeflow`, so each one installs as an update of the previous one if it is signed with the same key.
 
