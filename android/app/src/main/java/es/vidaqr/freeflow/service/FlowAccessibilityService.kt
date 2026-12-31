@@ -73,6 +73,12 @@ class FlowAccessibilityService : AccessibilityService() {
     /** Last seen keyboard bounds; kept while busy so the bubble stays put if the keyboard closes. */
     private var ime: Rect? = null
     private var imeVisible = false
+    /** The keyboard's window (Android 14+, while it is visible): the bubble is drawn on it. */
+    private var imeWindow: AccessibilityWindowInfo? = null
+    private var imeInside: Inside? = null
+    private var keyboardSurface: KeyboardSurface? = null
+    /** The keyboard was on the move the last time it was looked at. */
+    private var imeSliding = false
     /** Landscape extract-mode keyboard: no edge to sit on, and dragging must not overwrite the saved lift. */
     private var imeFullscreen = false
     private var dismissedUntilKeyboardCloses = false
@@ -174,6 +180,8 @@ class FlowAccessibilityService : AccessibilityService() {
         val found = findIme()
         if (found !is ImeWindows.Ime.Visible) {
             imeVisible = false
+            imeWindow = null
+            imeInside = null
             // Covered (notification shade, lock screen): the keyboard is still there, so keep "dismissed" as is.
             if (found === ImeWindows.Ime.Covered) {
                 keyboardDueBy = COVERED
@@ -190,7 +198,8 @@ class FlowAccessibilityService : AccessibilityService() {
                     forgetEditor()
                 }
             }
-            if (!busy) removeBubble()
+            // A dictation goes on without the keyboard, in a strip of its own.
+            if (busy) bubble?.let { position(it) } else removeBubble()
             return
         }
         keyboardDueBy = 0
@@ -200,6 +209,10 @@ class FlowAccessibilityService : AccessibilityService() {
         // bubble shows up there at once instead of following the animation.
         val b = BubbleLayout.atRest(found.bounds, screenBottom)
         ime = Rect(b.left, b.top, b.right, b.bottom)
+        val sliding = b != found.bounds
+        // It may have closed and opened again between two looks, and then what the bubble hung from is gone.
+        if (imeSliding && !sliding) keyboardSurface?.run { windowId?.let { attach(it) } }
+        imeSliding = sliding
         imeFullscreen = BubbleLayout.isFullscreenIme(b, usable)
         val focus = if (settings.bubbleEnabled) focusedField() else null
         if (focus != null && focus.isText == null && !busy) {
@@ -226,7 +239,10 @@ class FlowAccessibilityService : AccessibilityService() {
             if (!sawIme) {
                 w.getBoundsInScreen(r)
                 snapshot.add(ImeWindows.Window(w.type, Box(r.left, r.top, r.right, r.bottom), w.isFocused, w.isActive))
-                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD && r.height() > 0) sawIme = true
+                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD && r.height() > 0) {
+                    sawIme = true
+                    if (Build.VERSION.SDK_INT >= 34) imeWindow = w
+                }
             }
             if (Build.VERSION.SDK_INT < 33) w.recycle()
         }
@@ -300,6 +316,7 @@ class FlowAccessibilityService : AccessibilityService() {
         // Rotation / display size: bounds and insets changed. The keyboard's own bounds event usually follows,
         // but re-check once in case the IME window didn't move (e.g. it was hidden during the rotation).
         usableCache = null
+        imeInside = null
         if (!::settings.isInitialized) return
         // A keyboard rect from the old orientation can lie off the new screen; fall back to the default area.
         ime?.let { k -> val u = usableBox(); if (k.bottom > u.bottom || k.right > u.right) ime = null }
@@ -315,7 +332,8 @@ class FlowAccessibilityService : AccessibilityService() {
     // ---- Overlay -------------------------------------------------------------------------------------------
 
     private fun showBubble() {
-        val d = (settings.bubbleSizeDp * resources.displayMetrics.density).roundToInt()
+        // On the keyboard's microphone, just enough to cover it.
+        val d = ((if (settings.bubbleFree) settings.bubbleSizeDp else MIC_SIZE_DP) * resources.displayMetrics.density).roundToInt()
         bubble?.let {
             // Size changed in settings while a dictation was running: rebuild now that it's idle.
             if (it.diameterPx == d || state != BubbleView.State.IDLE) {
@@ -331,7 +349,7 @@ class FlowAccessibilityService : AccessibilityService() {
         view.needsSetup = needsSetup()
         setupAccessibility(view)
         val lp = WindowManager.LayoutParams(
-            view.sizePx, view.sizePx,
+            view.idleSizePx, view.idleSizePx,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -339,17 +357,19 @@ class FlowAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            // The window changes size around the bubble. With the system's animation, the bubble would slide each time.
+            // The window grows into the strip and back. With the system's animation, it would slide each time.
             if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
         }
-        computePosition(view, lp)
+        val box = place(view, lp)
         try {
             wm.addView(view, lp)
             bubble = view
             params = lp
         } catch (e: Exception) {
-            // Window token revoked (service being disabled): nothing to show.
+            return // Window token revoked (service being disabled): nothing to show.
         }
+        hang(view, box)
+        view.sweep()
     }
 
     /** Groq key or mic permission missing. Evaluated when the bubble is created and, while true, on re-checks. */
@@ -359,25 +379,31 @@ class FlowAccessibilityService : AccessibilityService() {
     private fun position(view: BubbleView) {
         val lp = params ?: return
         val before = intArrayOf(lp.x, lp.y, lp.width, lp.height, lp.flags)
-        computePosition(view, lp)
+        val box = place(view, lp)
         if (!before.contentEquals(intArrayOf(lp.x, lp.y, lp.width, lp.height, lp.flags))) {
             runCatching { wm.updateViewLayout(view, lp) }
         }
+        hang(view, box)
     }
 
     /**
-     * On the keyboard's microphone or where the person dropped it ([Settings.bubbleFree]), measured from the
-     * keyboard's top edge so it follows keyboards of any height. The centre stays fixed when the window grows for
-     * recording.
+     * The idle button goes on the keyboard's microphone or where the person dropped it ([Settings.bubbleFree]),
+     * measured from the keyboard's top edge so it follows keyboards of any height. While dictating, the strip fills the
+     * keyboard's top row; for a free bubble, or with no keyboard to fill, it floats around the button's place.
      */
-    private fun computePosition(view: BubbleView, lp: WindowManager.LayoutParams) {
+    private fun place(view: BubbleView, lp: WindowManager.LayoutParams): Box {
         val density = resources.displayMetrics.density
         val usable = usableBox()
         val kb = keyboardRect(usable).let { Box(it.left, it.top, it.right, it.bottom) }
         val reach = reach(view)
         val radius = view.diameterPx / 2
+        val fullscreen = BubbleLayout.isFullscreenIme(kb, usable)
+        // Gboard says where its microphone is, also when it takes up the whole screen in landscape.
+        val gboard = if (settings.bubbleFree) null else lookInside()
+        val mic = gboard?.mic
         val (cx, cy) = when {
-            BubbleLayout.isFullscreenIme(kb, usable) -> BubbleLayout.overExtract(
+            mic != null -> (mic.left + mic.right) / 2 to (mic.top + mic.bottom) / 2
+            fullscreen -> BubbleLayout.overExtract(
                 usable, reach, (4 * density).roundToInt(),
                 resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
             )
@@ -385,21 +411,82 @@ class FlowAccessibilityService : AccessibilityService() {
                 BubbleLayout.free(kb, usable, reach, radius, settings.bubbleX, (settings.bubbleLiftDp * density).roundToInt())
             else -> BubbleLayout.onMicrophone(kb, usable, radius, density)
         }
-        view.badgeOnLeft = cx > (usable.left + usable.right) / 2
-        val size = view.sizePx
-        lp.width = size
-        lp.height = size
-        lp.x = cx - size / 2
-        lp.y = cy - size / 2
+        val box = if (state == BubbleView.State.IDLE) {
+            val left = cx - view.idleSizePx / 2
+            val top = cy - view.idleSizePx / 2
+            Box(left, top, left + view.idleSizePx, top + view.idleSizePx)
+        } else {
+            val docked = imeVisible && !settings.bubbleFree && (gboard?.row != null || !fullscreen)
+            val strip = if (docked) {
+                gboard?.row ?: BubbleLayout.dockedStrip(kb, density)
+            } else {
+                val height = maxOf(view.diameterPx + (12 * density).roundToInt(), (48 * density).roundToInt())
+                BubbleLayout.floatingStrip(usable, cx, cy, height * 9 / 2, height, (8 * density).roundToInt())
+            }
+            view.shapeStrip(strip.width, strip.height, docked, docked || BubbleLayout.tickOnRight(usable, cx))
+            strip
+        }
+        lp.width = box.width
+        lp.height = box.height
+        lp.x = box.left
+        lp.y = box.top
         // Dictating hands-free for a while must not let the screen time out mid-take.
         lp.flags = if (state == BubbleView.State.RECORDING) {
             lp.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         } else {
             lp.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
         }
+        return box
     }
 
-    /** From the circle's centre to the outer edge of its ring and badge. */
+    /**
+     * Draws the bubble on the keyboard's window, so that it slides in and out with it. Our own window, which stays at
+     * the place where the keyboard rests, then only takes the touches. Where that can't be, our window draws it too.
+     */
+    private fun hang(view: BubbleView, box: Box) {
+        val inside = lookInside()
+        // The button's transparent margin may stick out of the keyboard's window by a few pixels.
+        val margin = (6 * resources.displayMetrics.density).roundToInt()
+        if (inside == null || box !in inside.frame.grow(margin)) {
+            view.surface = null
+            return
+        }
+        val surface = keyboardSurface ?: KeyboardSurface(this).also { keyboardSurface = it }
+        if (surface.windowId != inside.windowId) surface.attach(inside.windowId)
+        if (surface.show(box.left - inside.frame.left, box.top - inside.frame.top, box.width, box.height, view::paint)) {
+            view.surface = surface
+        } else {
+            view.surface = null
+            surface.detach()
+        }
+    }
+
+    /**
+     * The keyboard's window from the inside, in screen coordinates and as it is at rest.
+     * @property frame the whole window, which is larger than the keyboard.
+     * @property mic Gboard's microphone key.
+     * @property row Gboard's top row. Its height changes with the keyboard's, which has a setting of its own.
+     */
+    private class Inside(val windowId: Int, val keyboard: Rect?, val frame: Box, val mic: Box?, val row: Box?)
+
+    /** Null before Android 14 or with no keyboard. Asked once each time the keyboard appears or changes size. */
+    private fun lookInside(): Inside? {
+        if (Build.VERSION.SDK_INT < 34 || !imeVisible) return null
+        val window = imeWindow ?: return null
+        imeInside?.let { if (it.windowId == window.id && it.keyboard == ime) return it }
+        val root = window.root ?: return null
+        val r = Rect()
+        root.getBoundsInScreen(r)
+        val frame = BubbleLayout.atRest(Box(r.left, r.top, r.right, r.bottom), screenBottom)
+        // Measured from the window's corner, because on the screen everything moves while the keyboard slides in.
+        fun find(id: String): Box? {
+            root.findAccessibilityNodeInfosByViewId(id).firstOrNull()?.getBoundsInWindow(r) ?: return null
+            return Box(frame.left + r.left, frame.top + r.top, frame.left + r.right, frame.top + r.bottom).takeIf { !r.isEmpty }
+        }
+        return Inside(window.id, ime, frame, find(GBOARD_MIC), find(GBOARD_ROW)).also { imeInside = it }
+    }
+
+    /** Room kept around the centre of the button, a little more than its radius. */
     private fun reach(view: BubbleView) = (view.diameterPx * 0.8f).roundToInt()
 
     /** Last keyboard bounds, or a typical keyboard area if none has been seen yet. */
@@ -430,6 +517,7 @@ class FlowAccessibilityService : AccessibilityService() {
         params = null
         dragging = false
         main.removeCallbacks(longPress)
+        view.surface = null
         runCatching { wm.removeViewImmediate(view) }
     }
 
@@ -463,7 +551,7 @@ class FlowAccessibilityService : AccessibilityService() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downRawX
                     val dy = e.rawY - downRawY
-                    if (!dragging && settings.bubbleFree && (abs(dx) > slop || abs(dy) > slop)) {
+                    if (!dragging && canDrag && (abs(dx) > slop || abs(dy) > slop)) {
                         dragging = true
                         main.removeCallbacks(longPress)
                     }
@@ -472,6 +560,7 @@ class FlowAccessibilityService : AccessibilityService() {
                         lp.x = startX + dx.roundToInt()
                         lp.y = startY + dy.roundToInt()
                         runCatching { wm.updateViewLayout(view, lp) }
+                        hang(view, Box(lp.x, lp.y, lp.x + lp.width, lp.y + lp.height))
                     }
                 }
                 MotionEvent.ACTION_UP -> {
@@ -479,8 +568,10 @@ class FlowAccessibilityService : AccessibilityService() {
                     if (dragging) {
                         endDrag(view, lp)
                     } else if (!longPressed && isInside(v, e)) {
-                        if (state == BubbleView.State.RECORDING && view.isOnBadge(e.x, e.y)) cancelRecording()
-                        else view.performClick() // → onBubbleTap(), same path as TalkBack's double tap
+                        when {
+                            state != BubbleView.State.RECORDING || view.isOnTick(e.x) -> view.performClick() // → onBubbleTap(), same path as TalkBack's double tap
+                            view.isOnCross(e.x) -> cancelRecording()
+                        }
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> {
@@ -491,8 +582,10 @@ class FlowAccessibilityService : AccessibilityService() {
             return true
         }
 
-        /** Fixed on the keyboard it doesn't follow the finger: sliding off it calls the tap off, as with any button. */
-        private fun isInside(v: View, e: MotionEvent) = dragging || settings.bubbleFree ||
+        private val canDrag get() = settings.bubbleFree && state == BubbleView.State.IDLE
+
+        /** Where it doesn't follow the finger, sliding off it calls the tap off, as with any button. */
+        private fun isInside(v: View, e: MotionEvent) = dragging || canDrag ||
             (e.x >= 0 && e.y >= 0 && e.x < v.width && e.y < v.height)
 
         private fun endDrag(view: BubbleView, lp: WindowManager.LayoutParams) {
@@ -836,6 +929,7 @@ class FlowAccessibilityService : AccessibilityService() {
         if (::recorder.isInitialized) recorder.cancel()
         if (::settings.isInitialized) settings.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         removeBubble()
+        keyboardSurface?.release()
         removeNotice()
         super.onDestroy()
     }
@@ -845,6 +939,10 @@ class FlowAccessibilityService : AccessibilityService() {
         @Volatile var instance: FlowAccessibilityService? = null
             private set
 
+        private const val GBOARD_MIC = "com.google.android.inputmethod.latin:id/key_pos_header_power_key"
+        private const val GBOARD_ROW = "com.google.android.inputmethod.latin:id/keyboard_header_view_holder"
+        /** Gboard's microphone is a disc of 34 dp. */
+        private const val MIC_SIZE_DP = 36
         private const val LEVEL_POLL_MS = 100L
         private const val NO_WINDOW = -1
         private const val EDITOR_WAIT_MS = 350L

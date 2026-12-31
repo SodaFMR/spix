@@ -7,7 +7,7 @@
     <string name="a11y_description">Muestra una burbuja con un micrófono cuando hay un teclado abierto. Al tocarla graba tu voz, Groq la transcribe con tu clave y Spix escribe el texto en el campo activo. El servicio consulta qué campo de texto tiene el foco y no guarda ni envía el contenido de la pantalla.</string>
 
     <!-- Main screen -->
-    <string name="usage">Toca la burbuja para grabar y tócala otra vez para escribir el texto. El aspa cancela la grabación. Mantenla pulsada para ocultarla hasta que cierres el teclado.</string>
+    <string name="usage">Toca la burbuja para grabar. Con el visto se escribe el texto y con el aspa se descarta la grabación. Mantén pulsada la burbuja para ocultarla hasta que cierres el teclado.</string>
     <string name="status_ready">Listo para dictar</string>
     <string name="status_pending">Hay un dictado sin transcribir</string>
     <string name="status_bubble_off">La burbuja no se muestra</string>

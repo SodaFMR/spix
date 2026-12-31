@@ -14,4 +14,12 @@
     <color name="line">#FF484844</color>
     <color name="warn">#FFED7F64</color>
     <color name="amber">#FFE9B95C</color>
+    <color name="done">#FF9E9E98</color>
+    <color name="on_done">#FF20211D</color>
+    <!-- Light of the dictation strip, from faint to bright -->
+    <color name="glow_1">#FF687D61</color>
+    <color name="glow_2">#FF9BB293</color>
+    <color name="glow_3">#FFB6CDAD</color>
+    <color name="glow_4">#FFD2E9C8</color>
+    <color name="glow_5">#FFE4FADA</color>
 </resources>

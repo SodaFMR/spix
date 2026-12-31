@@ -60,22 +60,27 @@ class BubbleLayoutTest {
         assertTrue(ImeWindows.find(listOf(volume, ime, app)) is Ime.Visible)
     }
 
-    /** Measured on a Pixel 11 Pro with Gboard: 1280 px wide at density 3, keyboard top at 1736. */
+    /** Gboard at two keyboard heights, 1280 px wide at density 3. The microphone and the row were measured on the screen. */
     @Test fun coversTheKeyboardsOwnMicrophone() {
         val pixel = Box(0, 156, 1280, 2784)
-        val gboard = Box(0, 1736, 1280, 2856)
-        assertEquals(1211 to 1811, BubbleLayout.onMicrophone(gboard, pixel, radius = 66, density = 3f))
+        for ((top, mic, row) in listOf(Triple(1736, 1811, 1883), Triple(1848, 1914, 1980))) {
+            val gboard = Box(0, top, 1280, 2856)
+            val (cx, cy) = BubbleLayout.onMicrophone(gboard, pixel, radius = 54, density = 3f)
+            assertEquals(1211, cx)
+            assertEquals(mic.toFloat(), cy.toFloat(), 2f)
+            assertEquals(row.toFloat(), BubbleLayout.dockedStrip(gboard, 3f).bottom.toFloat(), 1f)
+        }
     }
 
     @Test fun largeBubbleOnTheMicrophoneStaysWhole() {
         val (cx, cy) = BubbleLayout.onMicrophone(keyboard, screen, radius = 84, density = 3f)
         assertEquals(1080 - 84, cx)
-        assertEquals(1500 + 75, cy)
+        assertEquals(1500 + 60, cy)
     }
 
     @Test fun microphoneOfAFloatingKeyboard() {
         val floating = Box(100, 1200, 700, 1700)
-        assertEquals(700 - 46 to 1200 + 50, BubbleLayout.onMicrophone(floating, screen, 40, 2f))
+        assertEquals(700 - 46 to 1200 + 40, BubbleLayout.onMicrophone(floating, screen, 40, 2f))
     }
 
     @Test fun slidingKeyboardIsPlacedWhereItWillRest() {
@@ -109,6 +114,35 @@ class BubbleLayoutTest {
             assertTrue(cx >= screen.left + 30 && cx <= screen.right - 30)
             assertTrue(cy >= screen.top + 40 && cy <= screen.bottom - 30)
         }
+    }
+
+    @Test fun dockedStripTakesTheKeyboardsTopRow() {
+        val floating = Box(100, 1200, 700, 1700)
+        assertEquals(Box(100, 1200, 700, 1280), BubbleLayout.dockedStrip(floating, 2f))
+    }
+
+    @Test fun floatingStripHasTheTickWhereTheButtonWas() {
+        for (cx in listOf(300, 800)) {
+            val strip = BubbleLayout.floatingStrip(screen, cx, 1400, width = 600, height = 120, margin = 16)
+            assertEquals(Box(strip.left, 1340, strip.left + 600, 1460), strip)
+            val tick = if (BubbleLayout.tickOnRight(screen, cx)) strip.right - 60 else strip.left + 60
+            assertEquals(cx, tick)
+            assertTrue(strip in screen)
+        }
+    }
+
+    @Test fun floatingStripStaysOnTheScreen() {
+        for (cx in listOf(-50, 30, 540, 1060, 1200)) for (cy in listOf(0, 1000, 2400)) for (width in listOf(600, 5000)) {
+            val strip = BubbleLayout.floatingStrip(screen, cx, cy, width, 120, 16)
+            assertTrue("$cx $cy $width: $strip", strip in screen && strip.left >= 16 && strip.right <= 1080 - 16)
+        }
+    }
+
+    @Test fun boxContainsAndGrows() {
+        assertTrue(keyboard in screen)
+        assertFalse(screen in keyboard)
+        assertFalse(Box(-3, 100, 50, 200) in screen)
+        assertTrue(Box(-3, 100, 50, 200) in screen.grow(4))
     }
 
     @Test fun fullscreenExtractImeAvoidsActionButton() {

@@ -190,7 +190,9 @@ class SettingsActivity : Activity() {
         toggle(R.id.bubbleEnabled, hint = R.string.bubble_enabled_hint, value = settings.bubbleEnabled) { settings.bubbleEnabled = it }
         choice(R.id.bubblePlace, R.id.bubblePlaceValue, R.string.bubble_place, listOf(false, true), labels(R.array.bubble_places), settings.bubbleFree) {
             settings.bubbleFree = it
+            renderSize()
         }
+        renderSize()
         choice(R.id.bubbleSize, R.id.bubbleSizeValue, R.string.bubble_size, listOf(36, 44, 56), labels(R.array.bubble_sizes), settings.bubbleSizeDp) {
             settings.bubbleSizeDp = it
         }
@@ -199,6 +201,11 @@ class SettingsActivity : Activity() {
             // The main screen has the steps for when Android blocks it.
             if (unlockStep(this, settings) >= 0) finish() else turnOnAccessibility(settings)
         }
+    }
+
+    /** On the keyboard's microphone the bubble always has its size. */
+    private fun renderSize() {
+        findViewById<View>(R.id.bubbleSize).visibility = if (settings.bubbleFree) View.VISIBLE else View.GONE
     }
 
     /** Service off: offer to turn it on. On: offer to turn it off completely (under "More settings"). */

@@ -9,7 +9,7 @@
     <string name="a11y_description">Shows a bubble with a microphone when a keyboard is open. When you tap it, it records your voice, Groq transcribes it with your key and Spix types the text in the active field. The service checks which text field has the focus. It does not save or send what is on the screen.</string>
 
     <!-- Main screen -->
-    <string name="usage">Tap the bubble to record and tap it again to type the text. The cross cancels the recording. Hold it to hide it until you close the keyboard.</string>
+    <string name="usage">Tap the bubble to record. The check mark types the text and the cross discards the recording. Hold the bubble to hide it until you close the keyboard.</string>
     <string name="status_ready">Ready to dictate</string>
     <string name="status_pending">There is a dictation to transcribe</string>
     <string name="status_bubble_off">The bubble is hidden</string>

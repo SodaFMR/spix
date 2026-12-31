@@ -6,6 +6,8 @@ import kotlin.math.roundToInt
 data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
+    operator fun contains(o: Box): Boolean = o.left >= left && o.top >= top && o.right <= right && o.bottom <= bottom
+    fun grow(by: Int) = Box(left - by, top - by, right + by, bottom + by)
     fun intersects(o: Box): Boolean = left < o.right && o.left < right && top < o.bottom && o.top < bottom
 }
 
@@ -51,11 +53,15 @@ object ImeWindows {
 object BubbleLayout {
 
     /**
-     * Centre of the microphone in Gboard's toolbar, in dp from the keyboard's top right corner. Measured on a
-     * Pixel 11 Pro, where the first row of keys starts at 57 dp.
+     * Gboard's top row and the microphone at its right end, for when Gboard can't be asked. The row grows with the
+     * keyboard, whose height is a setting: 132 of 1008 px on one phone and 147 of 1120 on another, both at density 3.
      */
+    private const val ROW = 0.1313f
+    private const val ROW_MIN_DP = 40
+    private const val ROW_MAX_DP = 49
     private const val MIC_FROM_RIGHT_DP = 23
-    private const val MIC_FROM_TOP_DP = 25
+
+    private fun rowHeight(kb: Box, density: Float) = (kb.height * ROW).coerceIn(ROW_MIN_DP * density, ROW_MAX_DP * density).roundToInt()
 
     /** Landscape "extract" IMEs cover nearly the whole screen with their own text box and keys. */
     fun isFullscreenIme(kb: Box, usable: Box): Boolean =
@@ -71,12 +77,12 @@ object BubbleLayout {
     fun onMicrophone(kb: Box, usable: Box, radius: Int, density: Float): Pair<Int, Int> = inside(
         usable, radius, radius,
         minOf(kb.right, usable.right) - (MIC_FROM_RIGHT_DP * density).roundToInt(),
-        kb.top + (MIC_FROM_TOP_DP * density).roundToInt(),
+        kb.top + rowHeight(kb, density) / 2,
     )
 
     /**
      * Where the person dropped it.
-     * @param reach room kept at the top, where the cancel badge sticks out.
+     * @param reach room kept between the bubble and the top of the screen.
      * @param x place across the screen, 0 (left) to 1 (right).
      * @param lift gap between the bubble's ring and the top of the keyboard; negative over the keys.
      */
@@ -92,6 +98,23 @@ object BubbleLayout {
         if (rtl) usable.right - margin - reach else usable.left + margin + reach,
         usable.top + usable.height * 26 / 100,
     )
+
+    /** Gboard's own voice strip: the keyboard's whole top row. */
+    fun dockedStrip(kb: Box, density: Float): Box = kb.copy(bottom = kb.top + rowHeight(kb, density))
+
+    /**
+     * Away from the keyboard the strip floats, with the tick where the idle button was, so a second tap at the same
+     * place finishes, and at least [margin] from the sides of the screen. It reaches towards the side of the screen with more room.
+     */
+    fun floatingStrip(usable: Box, cx: Int, cy: Int, width: Int, height: Int, margin: Int): Box {
+        val w = width.coerceAtMost(usable.width - 2 * margin)
+        val left = (if (tickOnRight(usable, cx)) cx + height / 2 - w else cx - height / 2)
+            .coerceIn(usable.left + margin, usable.right - margin - w)
+        val top = (cy - height / 2).coerceIn(usable.top, (usable.bottom - height).coerceAtLeast(usable.top))
+        return Box(left, top, left + w, top + height)
+    }
+
+    fun tickOnRight(usable: Box, cx: Int): Boolean = cx > (usable.left + usable.right) / 2
 
     private fun inside(usable: Box, top: Int, side: Int, x: Int, y: Int): Pair<Int, Int> {
         val minX = usable.left + side
