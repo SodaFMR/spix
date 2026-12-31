@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_side">16dp</dimen>
+    <dimen name="header_side">20dp</dimen>
+    <dimen name="radius_control">24dp</dimen>
+    <dimen name="radius_field">20dp</dimen>
+    <dimen name="chart_text">13sp</dimen>
+    <dimen name="radius_card">24dp</dimen>
+    <dimen name="radius_inner">6dp</dimen>
+    <dimen name="cell_gap">3dp</dimen>
+    <dimen name="radius_hero">32dp</dimen>
+    <dimen name="radius_bar">14dp</dimen>
+    <dimen name="bar_gap">10dp</dimen>
+</resources>

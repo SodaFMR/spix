@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FreeFlow</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="back_description">Volver</string>
+    <string name="a11y_label">Burbuja de dictado FreeFlow</string>
+    <string name="a11y_description">Muestra un botón de micrófono solo cuando el teclado está abierto. Al pulsarlo graba tu voz, la transcribe con tu cuenta de Groq y escribe el texto en el campo activo. FreeFlow solo consulta qué campo de texto tiene el foco para insertar el dictado; no lee ni guarda el contenido de la pantalla.</string>
+
+    <string name="setup_title">Puesta en marcha</string>
+    <string name="step_groq">Conectar tu cuenta de Groq</string>
+    <string name="step_mic">Permitir el micrófono</string>
+    <string name="step_a11y">Activar la burbuja (accesibilidad)</string>
+    <string name="action_connect">Conectar</string>
+    <string name="action_allow">Permitir</string>
+    <string name="action_enable">Activar</string>
+    <string name="restricted_hint">¿Instalaste el APK a mano y Android dice «Ajuste restringido»? Ve a Ajustes › Apps › FreeFlow › ⋮ › «Permitir ajustes restringidos» y vuelve a intentarlo.</string>
+
+    <string name="stat_today">Palabras hoy</string>
+    <string name="stat_total">Palabras dictadas</string>
+    <string name="stat_wpm">Palabras por minuto</string>
+    <string name="stat_saved">Tiempo ahorrado</string>
+    <string name="stat_sessions">Dictados</string>
+    <string name="stat_streak">Días seguidos</string>
+    <string name="try_title">Pruébalo</string>
+    <string name="try_hint">Toca aquí y dicta algo</string>
+    <string name="recent_title">Recientes</string>
+    <string name="recent_empty">Aún no hay dictados. Tus últimos textos aparecerán aquí (solo en este móvil).</string>
+    <string name="action_clear">Borrar</string>
+    <string name="copied">Copiado</string>
+
+    <string name="disclosure_title">Uso del servicio de accesibilidad</string>
+    <string name="disclosure_body">FreeFlow usa el servicio de accesibilidad de Android para dos cosas:\n\n• Saber cuándo está abierto el teclado sobre un campo de texto, para mostrar la burbuja solo entonces.\n• Escribir el texto dictado en ese campo.\n\nNo lee, guarda ni envía el contenido de tu pantalla. Lo único que sale del móvil es el audio que grabas al pulsar la burbuja, y va directamente a tu cuenta de Groq. Los campos de contraseña se ignoran.</string>
+    <string name="disclosure_accept">Entendido, activar</string>
+    <string name="cancel">Cancelar</string>
+
+    <string name="sec_groq">Cuenta de Groq</string>
+    <string name="groq_body">FreeFlow usa tu propia clave gratuita de Groq: el audio va directo de tu móvil a Groq, sin servidores intermedios. La clave se guarda cifrada en este dispositivo.</string>
+    <string name="groq_key_hint">gsk_…</string>
+    <string name="action_paste">Pegar</string>
+    <string name="action_get_key">Obtener clave gratis</string>
+    <string name="action_disconnect">Desconectar</string>
+    <string name="sec_stt">Transcripción</string>
+    <string name="stt_model">Modelo de voz</string>
+    <string name="language">Idioma del dictado</string>
+    <string name="vocabulary">Vocabulario personalizado</string>
+    <string name="vocabulary_hint">Nombres, marcas o términos separados por comas</string>
+    <string name="sec_refine">Refinado con IA</string>
+    <string name="refine_body">Un modelo de texto rápido y barato limpia muletillas, puntuación y autocorrecciones (como FreeFlow). Desactívalo para pegar la transcripción tal cual, con una sola petición a Groq.</string>
+    <string name="refine_enabled">Refinar el texto dictado</string>
+    <string name="refine_model">Modelo de refinado</string>
+    <string name="refine_fallback">Modelo de reserva (si hay límite)</string>
+    <string name="refine_guard">Proteger contra respuestas de la IA</string>
+    <string name="extra_instructions">Instrucciones extra de estilo</string>
+    <string name="extra_instructions_hint">Ej.: tutea siempre; usa comillas españolas</string>
+    <string name="sec_bubble">Burbuja</string>
+    <string name="bubble_enabled">Mostrar burbuja con el teclado</string>
+    <string name="bubble_size">Tamaño</string>
+    <string name="haptics">Vibración al grabar</string>
+    <string name="prefer_paste">Insertar pegando</string>
+    <string name="max_duration">Duración máxima de grabación</string>
+    <string name="bubble_tips">Toca para grabar y otra vez para enviar. La ✕ cancela. Arrástrala para moverla y mantén pulsado para ocultarla hasta que cierres el teclado.</string>
+    <string name="sec_privacy">Privacidad</string>
+    <string name="keep_history">Guardar historial de dictados en el móvil</string>
+    <string name="clear_history">Borrar historial</string>
+    <string name="reset_stats">Reiniciar estadísticas</string>
+    <string name="free_tier_note">Plan gratuito de Groq (orientativo): Whisper ~20 peticiones/min y ~2.000/día, mínimo 10 s facturados por audio. Si llegas al límite, el refinado se pausa solo y se pega la transcripción sin refinar.</string>
+    <string name="pending_title">Dictado sin procesar</string>
+    <string name="pending_retry">Reintentar</string>
+    <string name="pending_discard">Descartar</string>
+    <string name="pending_done">Texto copiado al portapapeles</string>
+    <string name="turn_off">Apagar el servicio por completo</string>
+    <string name="turn_off_body">Desactivar la burbuja deja el servicio en reposo absoluto (sin eventos). Si además quieres que Android deje de considerar la accesibilidad activa en otras apps, apágalo del todo; para volver a usarlo actívalo desde la pantalla principal.</string>
+
+    <string name="hero_total">%1$s palabras en total</string>
+    <string name="week_total">%1$s esta semana</string>
+    <string name="action_copy">Copiar</string>
+    <string name="step_groq_hint">Gratis. La clave se guarda cifrada en el móvil.</string>
+    <string name="step_mic_hint">Solo se usa mientras grabas.</string>
+    <string name="step_a11y_hint">Muestra la burbuja sobre el teclado.</string>
+    <string name="status_setup_count">%1$d de 3</string>
+    <string name="status_setup_body">Tres pasos y podrás dictar en cualquier app.</string>
+    <string name="status_ready">Listo para dictar</string>
+    <string name="status_bubble_off">Burbuja desactivada</string>
+    <string name="status_bubble_off_body">El servicio está activo, pero la burbuja no aparecerá con el teclado.</string>
+    <string name="action_enable_bubble">Activar burbuja</string>
+    <string name="service_off">La burbuja está apagada en los ajustes de accesibilidad de Android.</string>
+    <string name="refine_guard_hint">Si la IA contesta en vez de limpiar el texto, se inserta la transcripción tal cual.</string>
+    <string name="prefer_paste_hint">Conserva formato y menciones en apps de chat; usa el portapapeles.</string>
+    <string name="privacy_body">Tu historial y tus estadísticas se quedan en este móvil. El audio solo va de tu móvil a tu cuenta de Groq.</string>
+    <string name="keep_history_hint">Los últimos dictados, solo en este móvil, para copiarlos de nuevo.</string>
+    <string name="mic_blocked_title">Micrófono bloqueado</string>
+    <string name="mic_blocked_body">Android ya no volverá a preguntar. Para dictar, activa el micrófono en Ajustes › Permisos.</string>
+    <string name="action_open_settings">Abrir ajustes</string>
+    <string name="mic_ready">Micrófono listo: toca la burbuja para dictar</string>
+    <string name="words_today">palabras hoy</string>
+    <string name="action_change_key">Cambiar clave</string>
+</resources>

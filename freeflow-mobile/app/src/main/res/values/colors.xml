@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Surfaces -->
+    <color name="bg">#FFEDF0F7</color>
+    <color name="header">@color/bg</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="hero">#FFCBDCFF</color>
+    <color name="field">#FFFFFFFF</color>
+    <color name="tonal">#FFE1E9FB</color>
+    <color name="notice">#FFE1E9FB</color>
+    <color name="icon_btn">#FFFFFFFF</color>
+
+    <!-- Text -->
+    <color name="text">#FF12172A</color>
+    <color name="text2">#FF545C70</color>
+    <color name="text3">#FF6C7487</color>
+    <color name="on_hero">#FF0A1E4A</color>
+    <color name="on_hero2">#FF3A5080</color>
+
+    <!-- Accent and controls -->
+    <color name="accent">#FF1746C7</color>
+    <color name="btn">#FF1746C7</color>
+    <color name="on_btn">#FFFFFFFF</color>
+    <color name="switch_on">#FF1746C7</color>
+    <color name="track_off">#FFB3BACA</color>
+    <color name="field_stroke">#FFC5CCDA</color>
+    <color name="ripple">#1F1746C7</color>
+
+    <!-- Week chart -->
+    <color name="bar_today">#FF1746C7</color>
+    <color name="bar_past">#FF8DB0F5</color>
+    <color name="chart_label">#FF3A5080</color>
+    <color name="chart_value">#FF0A1E4A</color>
+
+    <!-- Status -->
+    <color name="ok">#FF177245</color>
+    <color name="warn">#FFB3261E</color>
+    <color name="amber">#FF8F5200</color>
+
+    <!-- Bubble and launcher icon -->
+    <color name="bubble">#FF1746C7</color>
+    <color name="brand">#FF1746C7</color>
+</resources>

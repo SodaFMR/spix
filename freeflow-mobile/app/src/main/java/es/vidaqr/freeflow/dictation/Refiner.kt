@@ -1,0 +1,83 @@
+package es.vidaqr.freeflow.dictation
+
+import es.vidaqr.freeflow.core.ModelOptions
+import es.vidaqr.freeflow.core.Prompts
+import es.vidaqr.freeflow.core.TranscriptText
+import es.vidaqr.freeflow.groq.Cooldowns
+import es.vidaqr.freeflow.groq.GroqException
+
+fun interface ChatFn {
+    fun chat(model: String, system: String, user: String, extra: Map<String, Any>): String
+}
+
+/**
+ * Optional LLM cleanup pass (FreeFlow's post-processing): primary model, one fallback on 429 / 400 / 404 / empty
+ * output / suspected instruction execution, and the raw transcript as the safe exit. It never loses the dictation.
+ */
+class Refiner(
+    private val chat: ChatFn,
+    private val primary: String,
+    private val fallback: String,
+    private val dictationLanguage: String,
+    private val extraInstructions: String,
+    private val vocabulary: List<String>,
+    private val instructionGuard: Boolean,
+) {
+    data class Result(val text: String, val model: String?, val note: String? = null)
+
+    private class SoftFailure : Exception()
+
+    fun refine(raw: String): Result {
+        val transcript = raw.trim()
+        // One or two words: an LLM round-trip costs more (battery, latency, quota) than it can fix.
+        if (TranscriptText.wordCount(transcript) <= SKIP_MAX_WORDS) return Result(transcript, null)
+
+        val models = listOf(primary.trim(), fallback.trim()).filter { it.isNotEmpty() }.distinct()
+        val available = models.filterNot { Cooldowns.isCooling(it) }
+        if (available.isEmpty()) return Result(transcript, null, "Refinado en pausa por límite de Groq")
+
+        val system = Prompts.cleanupSystem(dictationLanguage, extraInstructions, vocabulary)
+        val user = Prompts.cleanupUser(transcript)
+        var note: String? = null
+        for (model in available) {
+            try {
+                return Result(attempt(model, system, user, transcript), model)
+            } catch (e: GroqException) {
+                when (e.status) {
+                    429 -> {
+                        Cooldowns.set(model, e.retryAfterSec ?: 10.0)
+                        note = "Refinado en pausa por límite de Groq"
+                        continue
+                    }
+                    // Retired model or unsupported parameter: the fallback may still work.
+                    400, 404 -> {
+                        note = "Modelo de refinado no disponible: elige otro en Ajustes"
+                        continue
+                    }
+                }
+                return Result(transcript, null, e.message)
+            } catch (e: SoftFailure) {
+                continue
+            } catch (e: Exception) {
+                // Network/timeout/parse: keep the raw text rather than retrying and draining battery.
+                return Result(transcript, null, "Sin refinar: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+        return Result(transcript, null, note)
+    }
+
+    private fun attempt(model: String, system: String, user: String, raw: String): String {
+        val opts = ModelOptions.forModel(model)
+        var content = chat.chat(model, system, user, opts.extra)
+        if (opts.stripThinkTags) content = TranscriptText.stripThinkTags(content)
+        val cleaned = TranscriptText.sanitizeRefined(content)
+        // Includes the EMPTY sentinel: never let the cleanup step discard words Whisper actually heard.
+        if (cleaned.isBlank()) throw SoftFailure()
+        if (instructionGuard && TranscriptText.appearsToHaveExecutedInstruction(raw, cleaned)) throw SoftFailure()
+        return cleaned
+    }
+
+    companion object {
+        const val SKIP_MAX_WORDS = 2
+    }
+}

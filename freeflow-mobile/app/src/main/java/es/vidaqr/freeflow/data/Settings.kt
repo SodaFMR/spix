@@ -1,0 +1,102 @@
+package es.vidaqr.freeflow.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import es.vidaqr.freeflow.core.ModelOptions
+
+/** Thin typed wrapper over SharedPreferences. Reads are cheap (in-memory map after first load). */
+class Settings(context: Context) {
+    val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    var sttModel: String
+        get() = prefs.getString("stt_model", null) ?: ModelOptions.STT_DEFAULT
+        set(v) = prefs.edit().putString("stt_model", v).apply()
+
+    /** ISO-639-1 code, or "" for auto-detect. */
+    var language: String
+        get() = prefs.getString("language", null) ?: ""
+        set(v) = prefs.edit().putString("language", v).apply()
+
+    var refineEnabled: Boolean
+        get() = prefs.getBoolean("refine_enabled", true)
+        set(v) = prefs.edit().putBoolean("refine_enabled", v).apply()
+
+    var refineModel: String
+        get() = prefs.getString("refine_model", null) ?: ModelOptions.REFINE_DEFAULT
+        set(v) = prefs.edit().putString("refine_model", v).apply()
+
+    /** "" disables the fallback model. */
+    var refineFallbackModel: String
+        get() = prefs.getString("refine_fallback_model", null) ?: ModelOptions.REFINE_FALLBACK_DEFAULT
+        set(v) = prefs.edit().putString("refine_fallback_model", v).apply()
+
+    var instructionGuard: Boolean
+        get() = prefs.getBoolean("instruction_guard", true)
+        set(v) = prefs.edit().putBoolean("instruction_guard", v).apply()
+
+    var extraInstructions: String
+        get() = prefs.getString("extra_instructions", null) ?: ""
+        set(v) = prefs.edit().putString("extra_instructions", v).apply()
+
+    /** Comma/newline separated terms. */
+    var vocabularyRaw: String
+        get() = prefs.getString("vocabulary", null) ?: ""
+        set(v) = prefs.edit().putString("vocabulary", v).apply()
+
+    val vocabulary: List<String>
+        get() = vocabularyRaw.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    var bubbleEnabled: Boolean
+        get() = prefs.getBoolean("bubble_enabled", true)
+        set(v) = prefs.edit().putBoolean("bubble_enabled", v).apply()
+
+    /** Bubble diameter in dp. */
+    var bubbleSizeDp: Int
+        get() = prefs.getInt("bubble_size_dp", 44)
+        set(v) = prefs.edit().putInt("bubble_size_dp", v).apply()
+
+    /** true = right edge, false = left edge. */
+    var bubbleRight: Boolean
+        get() = prefs.getBoolean("bubble_right", true)
+        set(v) = prefs.edit().putBoolean("bubble_right", v).apply()
+
+    /** Gap between the top of the keyboard and the bubble's ring, in dp (default clears chat compose bars). */
+    var bubbleLiftDp: Int
+        get() = prefs.getInt("bubble_lift_dp", 52)
+        set(v) = prefs.edit().putInt("bubble_lift_dp", v).apply()
+
+    var haptics: Boolean
+        get() = prefs.getBoolean("haptics", true)
+        set(v) = prefs.edit().putBoolean("haptics", v).apply()
+
+    /** Use clipboard + paste instead of ACTION_SET_TEXT (for apps where direct insertion misbehaves). */
+    var preferPaste: Boolean
+        get() = prefs.getBoolean("prefer_paste", false)
+        set(v) = prefs.edit().putBoolean("prefer_paste", v).apply()
+
+    var maxRecordingSec: Int
+        get() = prefs.getInt("max_recording_sec", 120)
+        set(v) = prefs.edit().putInt("max_recording_sec", v).apply()
+
+    var keepHistory: Boolean
+        get() = prefs.getBoolean("keep_history", true)
+        set(v) = prefs.edit().putBoolean("keep_history", v).apply()
+
+    companion object {
+        const val NAME = "settings"
+
+        /** Languages offered in the UI: code to English name (the name feeds the cleanup prompt). */
+        val LANGUAGES = linkedMapOf(
+            "" to "Auto",
+            "es" to "Spanish",
+            "en" to "English",
+            "ca" to "Catalan",
+            "gl" to "Galician",
+            "eu" to "Basque",
+            "pt" to "Portuguese",
+            "fr" to "French",
+            "it" to "Italian",
+            "de" to "German",
+        )
+    }
+}
