@@ -24,6 +24,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -231,6 +232,19 @@
                     android:id="@+id/bubbleEnabled"
                     style="@style/Toggle"
                     android:text="@string/bubble_enabled" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/color"
+                style="@style/CellMid">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/color" />
+
+                <TextView
+                    android:id="@+id/colorValue"
+                    style="@style/Body" />
             </LinearLayout>
 
             <LinearLayout

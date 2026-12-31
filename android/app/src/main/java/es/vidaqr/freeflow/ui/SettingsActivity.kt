@@ -1,6 +1,5 @@
 package es.vidaqr.freeflow.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Intent
@@ -11,22 +10,26 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.LineHeightSpan
 import android.text.style.RelativeSizeSpan
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import es.vidaqr.freeflow.R
 import es.vidaqr.freeflow.core.ModelOptions
+import es.vidaqr.freeflow.core.Palette
 import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
 import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.groq.GroqException
+import es.vidaqr.freeflow.service.BubbleView
 import es.vidaqr.freeflow.service.FlowAccessibilityService
 import java.net.UnknownHostException
 
-class SettingsActivity : Activity() {
+class SettingsActivity : PaletteActivity() {
 
     private lateinit var settings: Settings
     private lateinit var secrets: SecretStore
@@ -199,10 +202,42 @@ class SettingsActivity : Activity() {
         choice(R.id.bubbleMode, R.id.bubbleModeValue, R.string.bubble_mode, listOf(false, true), labels(R.array.bubble_modes), settings.bubbleStrip) {
             settings.bubbleStrip = it
         }
+        bindColor()
         toggle(R.id.haptics, settings.haptics) { settings.haptics = it }
         findViewById<Button>(R.id.serviceOn).setOnClickListener {
             // The main screen has the steps for when Android blocks it.
             if (unlockStep(this, settings) >= 0) finish() else turnOnAccessibility(settings)
+        }
+    }
+
+    /** The bubble itself in each colour. The one chosen is seen in the whole app. */
+    private fun bindColor() {
+        val names = labels(R.array.colors)
+        val all = listOf(Palette.PHONE) + Palette.ALL
+        fun name(i: Int) = if (all[i] == Palette.PHONE) getString(R.string.color_phone) else names[i]
+        val now = all.indexOf(settings.palette).coerceAtLeast(0)
+        findViewById<TextView>(R.id.colorValue).text = name(now)
+        findViewById<View>(R.id.color).setOnClickListener {
+            val view = layoutInflater.inflate(R.layout.dialog_colors, null)
+            val dialog = AlertDialog.Builder(this).setTitle(R.string.color).setView(view).setNegativeButton(R.string.cancel, null).create()
+            val grid = view.findViewById<ViewGroup>(R.id.colors)
+            val size = (44 * resources.displayMetrics.density).toInt()
+            all.forEachIndexed { i, palette ->
+                val cell = layoutInflater.inflate(R.layout.cell_color, grid, false) as LinearLayout
+                val sample = BubbleView(this, BubbleView.Look(applicationContext.inPalette(paletteOf(applicationContext, palette)), size))
+                sample.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                cell.addView(sample, 0, LinearLayout.LayoutParams(sample.idleSizePx, sample.idleSizePx))
+                cell.findViewById<TextView>(R.id.colorName).text = names[i]
+                cell.contentDescription = name(i)
+                cell.isSelected = i == now
+                cell.setOnClickListener {
+                    dialog.dismiss()
+                    settings.palette = palette
+                    if (i != now) recreate()
+                }
+                grid.addView(cell)
+            }
+            dialog.show()
         }
     }
 

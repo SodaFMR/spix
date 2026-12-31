@@ -24,6 +24,9 @@ android {
         versionName = "0.8.1"
     }
 
+    // The colours to choose from, apart from the rest because there are many folders. See palettes.py.
+    sourceSets["main"].res.srcDir("src/main/palettes")
+
     signingConfigs {
         if (keystoreProps.isNotEmpty()) {
             create("release") {

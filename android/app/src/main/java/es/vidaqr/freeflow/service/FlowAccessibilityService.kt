@@ -49,6 +49,7 @@ import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.R
 import es.vidaqr.freeflow.ui.MainActivity
 import es.vidaqr.freeflow.ui.PermissionActivity
+import es.vidaqr.freeflow.ui.inPalette
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -78,6 +79,8 @@ class FlowAccessibilityService : AccessibilityService() {
     private var imeInside: Inside? = null
     private var keyboardSurface: KeyboardSurface? = null
     private var look: BubbleView.Look? = null
+    /** For the colours chosen in Settings. */
+    private var painted: Context? = null
     /** The keyboard was on the move the last time it was looked at. */
     private var imeSliding = false
     /** Landscape extract-mode keyboard: no edge to sit on, and dragging must not overwrite the saved lift. */
@@ -126,6 +129,10 @@ class FlowAccessibilityService : AccessibilityService() {
         when (key) {
             "bubble_enabled" -> applyEventSubscription()
             "bubble_free" -> scheduleEvaluate()
+            "palette" -> {
+                forgetColors()
+                if (state == BubbleView.State.IDLE) { removeBubble(); scheduleEvaluate() }
+            }
             "bubble_size_dp" -> if (state == BubbleView.State.IDLE) { removeBubble(); scheduleEvaluate() }
         }
     }
@@ -320,7 +327,7 @@ class FlowAccessibilityService : AccessibilityService() {
         // but re-check once in case the IME window didn't move (e.g. it was hidden during the rotation).
         usableCache = null
         imeInside = null
-        look = null // colours, density
+        forgetColors() // or the density
         if (!::settings.isInitialized) return
         // A keyboard rect from the old orientation can lie off the new screen; fall back to the default area.
         ime?.let { k -> val u = usableBox(); if (k.bottom > u.bottom || k.right > u.right) ime = null }
@@ -332,6 +339,13 @@ class FlowAccessibilityService : AccessibilityService() {
         removeNotice() // it was placed for the old orientation
         scheduleEvaluate()
     }
+
+    private fun forgetColors() {
+        look = null
+        painted = null
+    }
+
+    private fun painted(): Context = painted ?: inPalette().also { painted = it }
 
     // ---- Overlay -------------------------------------------------------------------------------------------
 
@@ -349,7 +363,7 @@ class FlowAccessibilityService : AccessibilityService() {
             }
             removeBubble()
         }
-        val view = BubbleView(this, look?.takeIf { it.diameterPx == d } ?: BubbleView.Look(this, d).also { look = it })
+        val view = BubbleView(this, look?.takeIf { it.diameterPx == d } ?: BubbleView.Look(painted(), d).also { look = it })
         view.state = state
         view.needsSetup = needsSetup()
         setupAccessibility(view)
@@ -895,14 +909,14 @@ class FlowAccessibilityService : AccessibilityService() {
         val view = TextView(this).apply {
             text = msg
             textSize = 14f
-            setTextColor(getColor(R.color.text))
+            setTextColor(painted().getColor(R.color.text))
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setPadding(side, gap, side, gap)
             // The tone of the keyboard's own function keys and of the app's chips, opaque so the keys don't show through.
             background = GradientDrawable().apply {
-                setColor(getColor(R.color.tonal))
+                setColor(painted().getColor(R.color.tonal))
                 cornerRadius = resources.getDimension(R.dimen.radius_card)
             }
         }

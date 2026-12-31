@@ -3,6 +3,7 @@ package es.vidaqr.freeflow.data
 import android.content.Context
 import android.content.SharedPreferences
 import es.vidaqr.freeflow.core.ModelOptions
+import es.vidaqr.freeflow.core.Palette
 import java.util.Locale
 
 /** Thin typed wrapper over SharedPreferences. Reads are cheap (in-memory map after first load). */
@@ -75,6 +76,11 @@ class Settings(context: Context) {
     var bubbleLiftDp: Int
         get() = prefs.getInt("bubble_lift_dp", 60)
         set(v) = prefs.edit().putInt("bubble_lift_dp", v).apply()
+
+    /** Colours of the app and the bubble, one of [Palette.ALL] or [Palette.PHONE]. */
+    var palette: Int
+        get() = prefs.getInt("palette", Palette.PHONE)
+        set(v) = prefs.edit().putInt("palette", v).apply()
 
     var haptics: Boolean
         get() = prefs.getBoolean("haptics", true)

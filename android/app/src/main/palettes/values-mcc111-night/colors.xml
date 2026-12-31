@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pink, dark. Written by android/palettes.py. -->
+<resources>
+    <color name="accent">#FFFFAFD4</color>
+    <color name="on_accent">#FF60063E</color>
+    <color name="tonal">#FF5B3E4C</color>
+    <color name="on_tonal">#FFFDD9E9</color>
+    <color name="done">#FFE0BDCC</color>
+    <color name="on_done">#FF432835</color>
+    <color name="glow_1">#FFAF5B86</color>
+    <color name="glow_2">#FFE990BB</color>
+    <color name="glow_3">#FFFFAFD4</color>
+    <color name="glow_4">#FFFFD8E9</color>
+    <color name="glow_5">#FFFEECF4</color>
+</resources>

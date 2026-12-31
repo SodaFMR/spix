@@ -1,7 +1,6 @@
 package es.vidaqr.freeflow.ui
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -35,7 +34,7 @@ import es.vidaqr.freeflow.groq.GroqClient
  * the recent dictations, newest at the bottom next to the thumb; a tap copies one. A fixed dock holds a field to try
  * the bubble and the settings button. Everything is re-read on resume; nothing here updates in the background.
  */
-class MainActivity : Activity() {
+class MainActivity : PaletteActivity() {
 
     private lateinit var secrets: SecretStore
     private lateinit var settings: Settings
@@ -146,7 +145,11 @@ class MainActivity : Activity() {
         val list = findViewById<LinearLayout>(R.id.unlockSteps)
         resources.getStringArray(R.array.unlock_steps).forEachIndexed { i, text ->
             val row = layoutInflater.inflate(R.layout.row_guide, list, false)
-            row.findViewById<TextView>(R.id.guideNumber).text = "%d".format(i + 1)
+            row.findViewById<TextView>(R.id.guideNumber).apply {
+                setText("%d".format(i + 1))
+                backgroundTintList = ColorStateList.valueOf(getColor(R.color.tonal))
+                setTextColor(getColor(R.color.on_tonal))
+            }
             row.findViewById<TextView>(R.id.guideText).text = text
             list.addView(row)
         }

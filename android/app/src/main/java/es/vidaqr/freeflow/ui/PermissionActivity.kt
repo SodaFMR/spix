@@ -1,7 +1,6 @@
 package es.vidaqr.freeflow.ui
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -18,7 +17,7 @@ import es.vidaqr.freeflow.R
  * instead of jumping there unannounced. Android reports a prompt closed with Back exactly like a permanent
  * denial, so "permanent" here means that the answer came without a prompt on screen.
  */
-class PermissionActivity : Activity() {
+class PermissionActivity : PaletteActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Violet, dark. Written by android/palettes.py. -->
+<resources>
+    <color name="accent">#FFD9B9FE</color>
+    <color name="on_accent">#FF441A68</color>
+    <color name="tonal">#FF4D425C</color>
+    <color name="on_tonal">#FFEBDDFD</color>
+    <color name="done">#FFCEC1E0</color>
+    <color name="on_done">#FF372C44</color>
+    <color name="glow_1">#FF8B67B3</color>
+    <color name="glow_2">#FFC19BEC</color>
+    <color name="glow_3">#FFD9B9FE</color>
+    <color name="glow_4">#FFEBDCFE</color>
+    <color name="glow_5">#FFF5EEFF</color>
+</resources>

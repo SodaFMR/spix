@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orange, light. Written by android/palettes.py. -->
+<resources>
+    <color name="accent">#FF944A00</color>
+    <color name="on_accent">#FFFFFFFF</color>
+    <color name="tonal">#FFFCDCC8</color>
+    <color name="on_tonal">#FF5B4130</color>
+    <color name="done">#FF745947</color>
+    <color name="on_done">#FFFFFFFF</color>
+    <color name="glow_1">#FFFFDCC5</color>
+    <color name="glow_2">#FFFFB785</color>
+    <color name="glow_3">#FFE89960</color>
+    <color name="glow_4">#FFCB7E46</color>
+    <color name="glow_5">#FFAF642A</color>
+</resources>

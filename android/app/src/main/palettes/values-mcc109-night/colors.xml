@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indigo, dark. Written by android/palettes.py. -->
+<resources>
+    <color name="accent">#FFB7C4FF</color>
+    <color name="on_accent">#FF242673</color>
+    <color name="tonal">#FF404560</color>
+    <color name="on_tonal">#FFDAE1FF</color>
+    <color name="done">#FFBEC5E5</color>
+    <color name="on_done">#FF2A2F48</color>
+    <color name="glow_1">#FF6571BF</color>
+    <color name="glow_2">#FF97A6F9</color>
+    <color name="glow_3">#FFB7C4FF</color>
+    <color name="glow_4">#FFDBE1FE</color>
+    <color name="glow_5">#FFEDF0FF</color>
+</resources>

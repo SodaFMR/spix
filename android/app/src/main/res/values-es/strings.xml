@@ -95,6 +95,8 @@
     <string name="service_off">El servicio de accesibilidad está apagado en los ajustes de Android.</string>
     <string name="bubble_enabled">Mostrar la burbuja</string>
     <string name="bubble_enabled_hint">Aparece con el teclado cuando hay un campo de texto activo.</string>
+    <string name="color">Color</string>
+    <string name="color_phone">El del móvil</string>
     <string name="bubble_mode">Al grabar</string>
     <string name="bubble_place">Posición</string>
     <string name="bubble_size">Tamaño</string>
@@ -190,6 +192,21 @@
         <item>Francés</item>
         <item>Italiano</item>
         <item>Alemán</item>
+    </string-array>
+
+    <string-array name="colors">
+        <item>Móvil</item>
+        <item>Gris</item>
+        <item>Rojo</item>
+        <item>Naranja</item>
+        <item>Amarillo</item>
+        <item>Lima</item>
+        <item>Verde</item>
+        <item>Turquesa</item>
+        <item>Azul</item>
+        <item>Índigo</item>
+        <item>Violeta</item>
+        <item>Rosa</item>
     </string-array>
 
     <string-array name="bubble_modes">

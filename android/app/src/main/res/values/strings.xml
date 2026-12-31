@@ -97,6 +97,8 @@
     <string name="service_off">The accessibility service is off in Android’s settings.</string>
     <string name="bubble_enabled">Show the bubble</string>
     <string name="bubble_enabled_hint">It appears with the keyboard when a text field is active.</string>
+    <string name="color">Colour</string>
+    <string name="color_phone">The phone’s colour</string>
     <string name="bubble_mode">While recording</string>
     <string name="bubble_place">Position</string>
     <string name="bubble_size">Size</string>
@@ -192,6 +194,22 @@
         <item>French</item>
         <item>Italian</item>
         <item>German</item>
+    </string-array>
+
+    <!-- Same order as Palette, with the phone's own first. In a grid of four, so short names -->
+    <string-array name="colors">
+        <item>Phone</item>
+        <item>Grey</item>
+        <item>Red</item>
+        <item>Orange</item>
+        <item>Yellow</item>
+        <item>Lime</item>
+        <item>Green</item>
+        <item>Teal</item>
+        <item>Blue</item>
+        <item>Indigo</item>
+        <item>Violet</item>
+        <item>Pink</item>
     </string-array>
 
     <string-array name="bubble_modes">
