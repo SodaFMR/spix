@@ -1,6 +1,6 @@
 # Spix
 
-Voice dictation for Android. When a keyboard is open, a bubble with a microphone appears on it. Tap it to record your voice, and tap the check mark to type the text in the active field.
+Voice dictation for Android. When a keyboard is open, a bubble with a microphone appears on it. Tap it to record your voice, and tap it again to type the text in the active field.
 
 <p>
 <picture>
@@ -9,7 +9,7 @@ Voice dictation for Android. When a keyboard is open, a bubble with a microphone
 </picture>
 </p>
 
-The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 144 kB. The interface is available in English and Spanish.
+The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 151 kB. The interface is available in English and Spanish.
 
 ## The path of a dictation
 
@@ -28,28 +28,33 @@ When a dictation fails because of a connection problem or an error at Groq, the 
 
 ## Bubble states
 
-The bubble follows the look of Gboard's own voice typing. While recording, a strip of light takes the place of the keyboard's top row. Its colours come from the phone's theme.
+The bubble follows the look of Gboard's own buttons, with a light that comes in from the edge and halftone dots. Its colours come from the phone's theme.
 
 | State | Meaning |
 | :-: | :-- |
 | <img src="docs/figures/bubble-ready.svg" width="56" alt="Round button with a microphone, lit from its edge, with halftone dots on one side"><br>Ready | A tap starts recording. |
-| <img src="docs/figures/bubble-recording.svg" width="224" alt="Strip with a cross at the left, a check mark at the right and light rising from its lower edge, crossed by halftone dots"><br>Recording | The light rises with the volume of the voice. The check mark ends the recording and the cross discards it. |
-| <img src="docs/figures/bubble-transcribing.svg" width="224" alt="The same strip without buttons, with the dots crossing it faster"><br>Transcribing | Groq is processing the audio. |
+| <img src="docs/figures/bubble-recording.svg" width="124" alt="Two buttons on the keyboard: a cross, and a square with a light around it that rises and falls"><br>Recording | The light rises with the volume of the voice and stays low in silence. A tap on the button ends the recording, and the cross discards it. |
+| <img src="docs/figures/bubble-strip.svg" width="224" alt="Strip with a cross at the left, a check mark at the right and light rising from its lower edge, crossed by halftone dots"><br>Recording, with the strip | The strip takes the place of the keyboard's top row. The check mark ends the recording, and the cross discards it. |
+| <img src="docs/figures/bubble-transcribing.svg" width="56" alt="Round button without an icon, crossed by halftone dots"><br>Transcribing | Groq is processing the audio. |
 | <img src="docs/figures/bubble-done.svg" width="56" alt="Round button with a check mark"><br>Typed | The text is in the field. |
 | <img src="docs/figures/bubble-no-speech.svg" width="56" alt="Amber button with an exclamation mark"><br>No speech | No speech was detected in the recording. |
 | <img src="docs/figures/bubble-error.svg" width="56" alt="Red button with an exclamation mark"><br>Error | The dictation failed. A notice over the keyboard gives the reason. |
 | <img src="docs/figures/bubble-setup.svg" width="56" alt="Plain button with an amber dot in the corner"><br>Not set up | The Groq key or the microphone permission is missing. |
 
+To record with the strip, choose “Strip of light on the keyboard” under “While recording” in the app's settings.
+
 The bubble covers the keyboard's own microphone, at the right end of Gboard's top row. Android does not let an app change what that key opens, so Spix sits on top of it. From Android 14 on, the bubble is drawn on the keyboard's window and slides in and out with it. Hold the bubble to hide it until the keyboard closes.
 
-To put it somewhere else, choose “Free” under Position in the app's settings and drag it. It can go anywhere on the screen, also over the keys, and its size can be changed. While recording, the strip then floats at that place. On a keyboard without a top row, the fixed bubble covers part of a key, so “Free” works better there.
+Gboard shows the letter being pressed, and the other characters of a key that is held, above the key. For the last keys of the first row that is where the bubble is, and nothing can be drawn under Gboard's window. The bubble therefore disappears with the first key and comes back 1.5 seconds after the last one. Meanwhile, a tap at the same place also starts a dictation.
+
+To put it somewhere else, choose “Free” under Position in the app's settings and drag it. It can go anywhere on the screen, also over the keys, and its size can be changed. While recording, the cross then appears next to it, or the strip opens from it, towards the side with more room. On a keyboard without a top row, the fixed bubble covers part of a key, so “Free” works better there.
 
 ## Screens
 
 The screens follow the design of Android 17's Settings app. From Android 12 on, they take their colours from the phone's theme, in light and dark mode.
 
 <p>
-  <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the strip of light on the keyboard's top row">
+  <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the cross and the lit button on the keyboard's top row">
   <img src="docs/screenshots/main.webp" width="32%" alt="Main screen of Spix with the dictation history">
   <img src="docs/screenshots/settings.webp" width="32%" alt="Settings screen of Spix">
 </p>
@@ -74,7 +79,7 @@ The first time, Android 13 and later deny access to the accessibility service, b
 Play Protect [blocks apps](https://developers.google.com/android/play-protect/warning-dev-guidance) that use the accessibility service when they are downloaded with a browser, a messaging app or a file manager. There are two ways to install Spix:
 
 - **On the phone.** Open Google Play, tap your profile picture, “Play Protect” and the settings icon, and turn off “Scan apps with Play Protect”. Install Spix and turn the scan on again. While it is off, Google does not check the apps you install.
-- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.7.0.apk`. This way is not one of the sources that Play Protect blocks.
+- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.8.0.apk`. This way is not one of the sources that Play Protect blocks.
 
 On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/) also stops the installation. It is in Settings, Security and privacy.
 
@@ -86,16 +91,20 @@ Android rejects the installation if the phone already has a copy signed with ano
 
 ## Resource use
 
-| Measure | 0.6.0 | 0.7.0 |
-| :-- | --: | --: |
-| CPU during 4 s with the bubble in view | 2&nbsp;ms | 2&nbsp;ms |
-| CPU to open and close the keyboard six times | 57&nbsp;ms | 283&nbsp;ms |
-| CPU during 6 s of recording | 322&nbsp;ms | 444&nbsp;ms |
-| Memory while recording | 34.8&nbsp;MB | 35.0&nbsp;MB |
+| Measure | 0.6.0 | 0.7.0 | 0.8.0 |
+| :-- | --: | --: | --: |
+| CPU during 4 s with the bubble in view | 1&nbsp;ms | 1&nbsp;ms | 1&nbsp;ms |
+| CPU to open and close the keyboard six times | 43&nbsp;ms | 231&nbsp;ms | 149&nbsp;ms |
+| CPU during 6 s of recording | 290&nbsp;ms | 388&nbsp;ms | 142&nbsp;ms |
+| Memory while recording | 14.0&nbsp;MB | 14.3&nbsp;MB | 14.3&nbsp;MB |
 
-In version 0.7.0 a light crosses the bubble when the keyboard opens, for about 0.6 seconds, and the strip is redrawn 25 times per second while recording. Both stay still if animations are off or battery saver is on.
+With the strip, version 0.8.0 takes 187&nbsp;ms for the same 6 s of recording and 15.1&nbsp;MB of memory.
 
-The measurements were taken in an Android emulator, with a simulated voice. Battery use on a phone has not been measured.
+While recording, the light is redrawn about 18 times per second if there is a voice. After about a second of silence nothing is redrawn, and the app only reads the volume of the microphone ten times per second. When the keyboard opens, a light crosses the bubble for half a second. If animations are off or battery saver is on, that light does not appear, and the bubble is only redrawn when the volume changes.
+
+The table counts the CPU time of Spix. Android's own recording services add to that between 200 and 900&nbsp;ms, depending on the run, and about the same in the three versions.
+
+The measurements were taken in an Android emulator, with a simulated voice and the published kind of build. The figures in earlier versions of this page came from debug builds, which use more memory and CPU. Battery use on a phone has not been measured.
 
 ## Development
 
@@ -138,6 +147,7 @@ Each version has a tag in Git.
 | [`v0.5.0`](https://github.com/SodaFMR/spix/compare/v0.4.0...v0.5.0) | Bubble with the light of HiLight, and the MIT license |
 | [`v0.6.0`](https://github.com/SodaFMR/spix/compare/v0.5.0...v0.6.0) | Bubble fixed on the keyboard's microphone, and steps for the parts of the setup that Android blocks |
 | [`v0.7.0`](https://github.com/SodaFMR/spix/compare/v0.6.0...v0.7.0) | Strip of light in the style of Gboard's voice typing, and a bubble that moves with the keyboard |
+| [`v0.8.0`](https://github.com/SodaFMR/spix/compare/v0.7.0...v0.8.0) | Recording with a single button, light that rises with the voice, and lower CPU use |
 
 All versions share the internal identifier `es.vidaqr.freeflow`, so each one installs as an update of the previous one if it is signed with the same key.
 
