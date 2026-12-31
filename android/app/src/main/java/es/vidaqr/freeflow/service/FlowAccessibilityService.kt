@@ -110,6 +110,8 @@ class FlowAccessibilityService : AccessibilityService() {
     /** Posted when a take starts, to run once it is long enough to be sent: a slip of the finger costs no network. */
     private val warmUpRunnable = Runnable { GroqClient.warmUp() }
     private val editorRunnable = Runnable { readEditor() }
+    /** The keyboard shows the key being pressed at the bubble's place, so the bubble steps aside until the typing stops. */
+    private val typingOver = Runnable { bubble?.away = false }
 
     // Strong reference: SharedPreferences only keeps listeners weakly.
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -328,6 +330,7 @@ class FlowAccessibilityService : AccessibilityService() {
     private fun showBubble() {
         // On the keyboard's microphone, just enough to cover it.
         val d = ((if (settings.bubbleFree) settings.bubbleSizeDp else MIC_SIZE_DP) * resources.displayMetrics.density).roundToInt()
+        val onKeyboard = !settings.bubbleFree
         bubble?.let {
             // Size changed in settings while a dictation was running: rebuild now that it's idle.
             if (it.diameterPx == d || state != BubbleView.State.IDLE) {
@@ -351,6 +354,8 @@ class FlowAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            // Tells that a touch began somewhere else, and nothing about where. See [typingOver].
+            if (onKeyboard) flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             // The window grows into the strip and back. With the system's animation, it would slide each time.
             if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
         }
@@ -525,6 +530,7 @@ class FlowAccessibilityService : AccessibilityService() {
         params = null
         dragging = false
         main.removeCallbacks(longPress)
+        main.removeCallbacks(typingOver)
         view.surface = null
         runCatching { wm.removeViewImmediate(view) }
     }
@@ -549,6 +555,11 @@ class FlowAccessibilityService : AccessibilityService() {
             val lp = params ?: return false
             val slop = ViewConfiguration.get(v.context).scaledTouchSlop
             when (e.actionMasked) {
+                MotionEvent.ACTION_OUTSIDE -> if (state == BubbleView.State.IDLE) {
+                    view.away = true
+                    main.removeCallbacks(typingOver)
+                    main.postDelayed(typingOver, TYPING_MS)
+                }
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = e.rawX; downRawY = e.rawY
                     startX = lp.x; startY = lp.y
@@ -951,6 +962,8 @@ class FlowAccessibilityService : AccessibilityService() {
         private const val MIC_SIZE_DP = 36
         /** Gboard's own buttons at the ends of its strip. */
         private const val STRIP_INSET_DP = 23
+        /** Long enough to pick one of the other characters of a key. */
+        private const val TYPING_MS = 1500L
         private const val NO_WINDOW = -1
         private const val EDITOR_WAIT_MS = 350L
         private const val EDITOR_ASKS = 3
