@@ -7,8 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.SystemClock
 import android.util.SparseArray
 import android.view.View
@@ -141,6 +143,11 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
     override fun performClick(): Boolean = super.performClick()
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(sizePx, sizePx)
+
+    /** Next to the edge of the screen, a drag that starts on the bubble would count as the back gesture. */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
+    }
 
     private val cx get() = width / 2f
     private val cy get() = height / 2f

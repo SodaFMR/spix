@@ -56,12 +56,17 @@ class Settings(context: Context) {
         get() = prefs.getInt("bubble_size_dp", 44)
         set(v) = prefs.edit().putInt("bubble_size_dp", v).apply()
 
-    /** true = right edge, false = left edge. */
-    var bubbleRight: Boolean
-        get() = prefs.getBoolean("bubble_right", true)
-        set(v) = prefs.edit().putBoolean("bubble_right", v).apply()
+    /** false = fixed on top of the keyboard's microphone, true = wherever it was dragged to. */
+    var bubbleFree: Boolean
+        get() = prefs.getBoolean("bubble_free", false)
+        set(v) = prefs.edit().putBoolean("bubble_free", v).apply()
 
-    /** Gap between the top of the keyboard and the bubble's ring, in dp (default clears chat compose bars). */
+    /** Place of the free bubble across the screen, 0 (left) to 1 (right). Up to 0.5.0 only the side was saved. */
+    var bubbleX: Float
+        get() = prefs.getFloat("bubble_x", if (prefs.getBoolean("bubble_right", true)) 1f else 0f)
+        set(v) = prefs.edit().putFloat("bubble_x", v).apply()
+
+    /** Gap between the top of the keyboard and the free bubble's ring, in dp (default clears chat compose bars). */
     var bubbleLiftDp: Int
         get() = prefs.getInt("bubble_lift_dp", 60)
         set(v) = prefs.edit().putInt("bubble_lift_dp", v).apply()

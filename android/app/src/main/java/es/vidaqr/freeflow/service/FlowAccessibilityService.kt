@@ -116,6 +116,7 @@ class FlowAccessibilityService : AccessibilityService() {
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             "bubble_enabled" -> applyEventSubscription()
+            "bubble_free" -> scheduleEvaluate()
             "bubble_size_dp" -> if (state == BubbleView.State.IDLE) { removeBubble(); scheduleEvaluate() }
         }
     }
@@ -364,22 +365,25 @@ class FlowAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Anchors the circle's centre to the keyboard's top corner (so floating/one-handed keyboards and landscape
-     * nav bars are respected), lifted [Settings.bubbleLiftDp] to clear chat compose bars. The centre stays fixed
-     * when the window grows for recording.
+     * On the keyboard's microphone or where the person dropped it ([Settings.bubbleFree]), measured from the
+     * keyboard's top edge so it follows keyboards of any height. The centre stays fixed when the window grows for
+     * recording.
      */
     private fun computePosition(view: BubbleView, lp: WindowManager.LayoutParams) {
         val density = resources.displayMetrics.density
         val usable = usableBox()
-        val kb = keyboardRect(usable)
+        val kb = keyboardRect(usable).let { Box(it.left, it.top, it.right, it.bottom) }
         val reach = reach(view)
-        val margin = (4 * density).roundToInt()
-        val right = settings.bubbleRight
-        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val (cx, cy) = BubbleLayout.center(
-            Box(kb.left, kb.top, kb.right, kb.bottom), usable, reach, margin,
-            (settings.bubbleLiftDp * density).roundToInt(), right, rtl,
-        )
+        val radius = view.diameterPx / 2
+        val (cx, cy) = when {
+            BubbleLayout.isFullscreenIme(kb, usable) -> BubbleLayout.overExtract(
+                usable, reach, (4 * density).roundToInt(),
+                resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+            )
+            settings.bubbleFree ->
+                BubbleLayout.free(kb, usable, reach, radius, settings.bubbleX, (settings.bubbleLiftDp * density).roundToInt())
+            else -> BubbleLayout.onMicrophone(kb, usable, radius, density)
+        }
         view.badgeOnLeft = cx > (usable.left + usable.right) / 2
         val size = view.sizePx
         lp.width = size
@@ -394,7 +398,7 @@ class FlowAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Room kept around the circle's centre towards the screen edge and the keyboard. */
+    /** From the circle's centre to the outer edge of its ring and badge. */
     private fun reach(view: BubbleView) = (view.diameterPx * 0.8f).roundToInt()
 
     /** Last keyboard bounds, or a typical keyboard area if none has been seen yet. */
@@ -458,10 +462,11 @@ class FlowAccessibilityService : AccessibilityService() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downRawX
                     val dy = e.rawY - downRawY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
+                    if (!dragging && settings.bubbleFree && (abs(dx) > slop || abs(dy) > slop)) {
                         dragging = true
                         main.removeCallbacks(longPress)
                     }
+                    if (!dragging && !isInside(v, e)) main.removeCallbacks(longPress)
                     if (dragging) {
                         lp.x = startX + dx.roundToInt()
                         lp.y = startY + dy.roundToInt()
@@ -472,7 +477,7 @@ class FlowAccessibilityService : AccessibilityService() {
                     main.removeCallbacks(longPress)
                     if (dragging) {
                         endDrag(view, lp)
-                    } else if (!longPressed) {
+                    } else if (!longPressed && isInside(v, e)) {
                         if (state == BubbleView.State.RECORDING && view.isOnBadge(e.x, e.y)) cancelRecording()
                         else view.performClick() // → onBubbleTap(), same path as TalkBack's double tap
                     }
@@ -485,15 +490,18 @@ class FlowAccessibilityService : AccessibilityService() {
             return true
         }
 
+        /** Fixed on the keyboard it doesn't follow the finger: sliding off it calls the tap off, as with any button. */
+        private fun isInside(v: View, e: MotionEvent) = dragging || settings.bubbleFree ||
+            (e.x >= 0 && e.y >= 0 && e.x < v.width && e.y < v.height)
+
         private fun endDrag(view: BubbleView, lp: WindowManager.LayoutParams) {
             dragging = false
             // A fullscreen (extract) keyboard has no edge to measure against: snap back without saving.
             if (!imeFullscreen) {
-                val kb = keyboardRect()
-                val centerX = lp.x + lp.width / 2
-                val centerY = lp.y + lp.height / 2
-                settings.bubbleRight = centerX > kb.centerX()
-                settings.bubbleLiftDp = BubbleLayout.liftAfterDrag(kb.top, reach(view), centerY, resources.displayMetrics.density)
+                settings.bubbleX = BubbleLayout.xAfterDrag(usableBox(), lp.x + lp.width / 2)
+                settings.bubbleLiftDp = BubbleLayout.liftAfterDrag(
+                    keyboardRect().top, reach(view), lp.y + lp.height / 2, resources.displayMetrics.density,
+                )
             }
             position(view)
             scheduleEvaluate() // the keyboard may have closed while dragging
@@ -759,19 +767,27 @@ class FlowAccessibilityService : AccessibilityService() {
             }
         }
         val usable = usableBox()
+        // Centred on the keyboard's top row (about 48 dp), so two lines cover that row and not half of the keys. Next
+        // to the bubble if it is on that row, and under it if there is no room at its side.
+        val row = (48 * density).roundToInt()
+        val kbTop = keyboardRect(usable).top
+        var left = usable.left
+        var right = usable.right
+        var below = 0
+        params?.takeIf { it.y < kbTop + row && it.y + it.height > kbTop }?.let {
+            val before = it.x - usable.left
+            val after = usable.right - (it.x + it.width)
+            if (maxOf(before, after) < usable.width * 0.6f) below = it.y + it.height + gap
+            else if (before >= after) right = it.x + side - gap
+            else left = it.x + it.width - side + gap
+        }
         view.measure(
-            View.MeasureSpec.makeMeasureSpec(usable.width - 2 * side, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(right - left - 2 * side, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         val w = view.measuredWidth
         val h = view.measuredHeight
-        // Centred on the keyboard's top row (about 48 dp), so two lines cover that row and not half of the keys.
-        // Under the bubble when it sits on the keyboard's edge.
-        val row = (48 * density).roundToInt()
-        val top = maxOf(
-            keyboardRect(usable).top + ((row - h) / 2).coerceAtLeast(-gap),
-            (params?.let { it.y + it.height } ?: 0) + gap,
-        )
+        val top = maxOf(kbTop + ((row - h) / 2).coerceAtLeast(-gap), below)
         val lp = WindowManager.LayoutParams(
             w, h,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -782,7 +798,7 @@ class FlowAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = usable.left + (usable.width - w) / 2
+            x = left + (right - left - w) / 2
             y = top.coerceAtMost(usable.bottom - h - gap).coerceAtLeast(usable.top)
             windowAnimations = android.R.style.Animation_Toast
         }

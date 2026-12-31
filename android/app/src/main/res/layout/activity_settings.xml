@@ -232,6 +232,19 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/bubblePlace"
+                style="@style/CellMid">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/bubble_place" />
+
+                <TextView
+                    android:id="@+id/bubblePlaceValue"
+                    style="@style/Body" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/bubbleSize"
                 style="@style/CellMid">
 

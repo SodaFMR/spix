@@ -47,8 +47,15 @@ object ImeWindows {
     }
 }
 
-/** Bubble placement relative to the keyboard. All values in px; returns the bubble's centre. */
+/** Bubble placement relative to the keyboard. All values in px unless noted; the places are the bubble's centre. */
 object BubbleLayout {
+
+    /**
+     * Centre of the microphone in Gboard's toolbar, in dp from the keyboard's top right corner. Measured on a
+     * Pixel 11 Pro, where the first row of keys starts at 57 dp.
+     */
+    private const val MIC_FROM_RIGHT_DP = 23
+    private const val MIC_FROM_TOP_DP = 25
 
     /** Landscape "extract" IMEs cover nearly the whole screen with their own text box and keys. */
     fun isFullscreenIme(kb: Box, usable: Box): Boolean =
@@ -60,38 +67,43 @@ object BubbleLayout {
         return if (over == 0) kb else kb.copy(top = kb.top - over, bottom = kb.bottom - over)
     }
 
+    /** On top of the keyboard's own microphone. [radius] is the circle's: the glow may run off the screen. */
+    fun onMicrophone(kb: Box, usable: Box, radius: Int, density: Float): Pair<Int, Int> = inside(
+        usable, radius, radius,
+        minOf(kb.right, usable.right) - (MIC_FROM_RIGHT_DP * density).roundToInt(),
+        kb.top + (MIC_FROM_TOP_DP * density).roundToInt(),
+    )
+
     /**
-     * @param reach half the bubble's expanded size (circle radius + ring padding).
-     * @param right user's preferred side.
-     * @param rtl layout direction (fullscreen IMEs put their action button on the trailing side).
+     * Where the person dropped it.
+     * @param reach room kept at the top, where the cancel badge sticks out.
+     * @param x place across the screen, 0 (left) to 1 (right).
+     * @param lift gap between the bubble's ring and the top of the keyboard; negative over the keys.
      */
-    fun center(kb: Box, usable: Box, reach: Int, margin: Int, lift: Int, right: Boolean, rtl: Boolean): Pair<Int, Int> {
-        val minX = usable.left + reach
-        val maxX = (usable.right - reach).coerceAtLeast(minX)
-        val minY = usable.top + reach
-        val maxY = (usable.bottom - reach).coerceAtLeast(minY)
-        if (isFullscreenIme(kb, usable)) {
-            // No keyboard edge to sit on: the side opposite the extract view's action button (Done/Send), a quarter
-            // of the way down. The text starts in the top corner, and the keys take the lower half or more.
-            val cx = if (rtl) usable.right - margin - reach else usable.left + margin + reach
-            return cx.coerceIn(minX, maxX) to (usable.top + usable.height * 26 / 100).coerceIn(minY, maxY)
-        }
-        val cx = if (right) minOf(kb.right, usable.right) - margin - reach else maxOf(kb.left, usable.left) + margin + reach
-        val above = kb.top - lift - reach
-        val tight = kb.top - margin - reach
-        val below = kb.bottom + margin + reach
-        val cy = when {
-            above >= minY -> above
-            tight >= minY -> tight // floating keyboard near the top: hug it rather than overlap it
-            below <= maxY -> below
-            else -> minY
-        }
-        return cx.coerceIn(minX, maxX) to cy.coerceIn(minY, maxY)
+    fun free(kb: Box, usable: Box, reach: Int, radius: Int, x: Float, lift: Int): Pair<Int, Int> =
+        inside(usable, reach, radius, usable.left + (x * usable.width).roundToInt(), kb.top - lift - reach)
+
+    /**
+     * A fullscreen keyboard has no edge to sit on: the side opposite the extract view's action button (Done/Send), a
+     * quarter of the way down. The text starts in the top corner, and the keys take the lower half or more.
+     */
+    fun overExtract(usable: Box, reach: Int, margin: Int, rtl: Boolean): Pair<Int, Int> = inside(
+        usable, reach, reach,
+        if (rtl) usable.right - margin - reach else usable.left + margin + reach,
+        usable.top + usable.height * 26 / 100,
+    )
+
+    private fun inside(usable: Box, top: Int, side: Int, x: Int, y: Int): Pair<Int, Int> {
+        val minX = usable.left + side
+        val minY = usable.top + top
+        return x.coerceIn(minX, (usable.right - side).coerceAtLeast(minX)) to
+            y.coerceIn(minY, (usable.bottom - side).coerceAtLeast(minY))
     }
+
+    /** What to remember after a drag ends with the bubble centred at [centerX]. */
+    fun xAfterDrag(usable: Box, centerX: Int): Float = (centerX - usable.left) / usable.width.coerceAtLeast(1).toFloat()
 
     /** Lift (dp) to remember after a drag ends with the bubble centred at [centerY]. */
     fun liftAfterDrag(kbTop: Int, reach: Int, centerY: Int, density: Float): Int =
-        ((kbTop - reach - centerY) / density).roundToInt().coerceIn(0, MAX_LIFT_DP)
-
-    const val MAX_LIFT_DP = 480
+        ((kbTop - reach - centerY) / density).roundToInt()
 }

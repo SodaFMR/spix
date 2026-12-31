@@ -9,7 +9,7 @@
     <string name="a11y_description">Shows a bubble with a microphone when a keyboard is open. When you tap it, it records your voice, Groq transcribes it with your key and Spix types the text in the active field. The service checks which text field has the focus. It does not save or send what is on the screen.</string>
 
     <!-- Main screen -->
-    <string name="usage">Tap the bubble to record and tap it again to type the text. The cross cancels the recording. Drag the bubble to move it. Hold it to hide it until you close the keyboard.</string>
+    <string name="usage">Tap the bubble to record and tap it again to type the text. The cross cancels the recording. Hold it to hide it until you close the keyboard.</string>
     <string name="status_ready">Ready to dictate</string>
     <string name="status_pending">There is a dictation to transcribe</string>
     <string name="status_bubble_off">The bubble is hidden</string>
@@ -87,7 +87,8 @@
     <string name="sec_bubble">Bubble</string>
     <string name="service_off">The accessibility service is off in Android’s settings.</string>
     <string name="bubble_enabled">Show the bubble</string>
-    <string name="bubble_enabled_hint">It appears above the keyboard when a text field is active.</string>
+    <string name="bubble_enabled_hint">It appears with the keyboard when a text field is active.</string>
+    <string name="bubble_place">Position</string>
     <string name="bubble_size">Size</string>
     <string name="haptics">Vibration</string>
 
@@ -176,6 +177,11 @@
         <item>French</item>
         <item>Italian</item>
         <item>German</item>
+    </string-array>
+
+    <string-array name="bubble_places">
+        <item>Fixed on the keyboard’s microphone</item>
+        <item>Free, drag it to move it</item>
     </string-array>
 
     <string-array name="bubble_sizes">

@@ -7,7 +7,7 @@
     <string name="a11y_description">Muestra una burbuja con un micrófono cuando hay un teclado abierto. Al tocarla graba tu voz, Groq la transcribe con tu clave y Spix escribe el texto en el campo activo. El servicio consulta qué campo de texto tiene el foco y no guarda ni envía el contenido de la pantalla.</string>
 
     <!-- Main screen -->
-    <string name="usage">Toca la burbuja para grabar y tócala otra vez para escribir el texto. El aspa cancela la grabación. Arrastra la burbuja para moverla. Mantenla pulsada para ocultarla hasta que cierres el teclado.</string>
+    <string name="usage">Toca la burbuja para grabar y tócala otra vez para escribir el texto. El aspa cancela la grabación. Mantenla pulsada para ocultarla hasta que cierres el teclado.</string>
     <string name="status_ready">Listo para dictar</string>
     <string name="status_pending">Hay un dictado sin transcribir</string>
     <string name="status_bubble_off">La burbuja no se muestra</string>
@@ -85,7 +85,8 @@
     <string name="sec_bubble">Burbuja</string>
     <string name="service_off">El servicio de accesibilidad está apagado en los ajustes de Android.</string>
     <string name="bubble_enabled">Mostrar la burbuja</string>
-    <string name="bubble_enabled_hint">Aparece sobre el teclado cuando hay un campo de texto activo.</string>
+    <string name="bubble_enabled_hint">Aparece con el teclado cuando hay un campo de texto activo.</string>
+    <string name="bubble_place">Posición</string>
     <string name="bubble_size">Tamaño</string>
     <string name="haptics">Vibración</string>
 
@@ -174,6 +175,11 @@
         <item>Francés</item>
         <item>Italiano</item>
         <item>Alemán</item>
+    </string-array>
+
+    <string-array name="bubble_places">
+        <item>Fija en el micrófono del teclado</item>
+        <item>Libre, se mueve arrastrándola</item>
     </string-array>
 
     <string-array name="bubble_sizes">

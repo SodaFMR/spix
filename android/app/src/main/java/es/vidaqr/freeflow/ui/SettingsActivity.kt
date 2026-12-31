@@ -187,6 +187,9 @@ class SettingsActivity : Activity() {
 
     private fun bindBubble() {
         toggle(R.id.bubbleEnabled, hint = R.string.bubble_enabled_hint, value = settings.bubbleEnabled) { settings.bubbleEnabled = it }
+        choice(R.id.bubblePlace, R.id.bubblePlaceValue, R.string.bubble_place, listOf(false, true), labels(R.array.bubble_places), settings.bubbleFree) {
+            settings.bubbleFree = it
+        }
         choice(R.id.bubbleSize, R.id.bubbleSizeValue, R.string.bubble_size, listOf(36, 44, 56), labels(R.array.bubble_sizes), settings.bubbleSizeDp) {
             settings.bubbleSizeDp = it
         }
