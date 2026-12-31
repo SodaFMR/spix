@@ -75,7 +75,7 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.groqPaste).setOnClickListener {
             val clip = getSystemService(ClipboardManager::class.java)?.primaryClip
             val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-            if (text.isNullOrEmpty()) toast("El portapapeles está vacío") else keyField.setText(text)
+            if (text.isNullOrEmpty()) toast(R.string.clipboard_empty) else keyField.setText(text)
         }
         findViewById<Button>(R.id.groqSave).setOnClickListener { saveKey() }
         findViewById<Button>(R.id.groqGetKey).setOnClickListener {
@@ -119,10 +119,10 @@ class SettingsActivity : Activity() {
 
     private fun saveKey() {
         val key = keyField.text.toString().filterNot { it.isWhitespace() } // a pasted key may bring a line break
-        if (key.isEmpty()) return say("Pega la clave de Groq. Empieza por gsk_", error = true)
+        if (key.isEmpty()) return say(getString(R.string.key_empty), error = true)
         if (connecting) return
         connecting = true
-        say("Comprobando la clave…")
+        say(getString(R.string.key_checking))
         findViewById<View>(R.id.groqSave).isEnabled = false
         Thread {
             val result = runCatching { GroqClient(key).listModels() }
@@ -137,12 +137,12 @@ class SettingsActivity : Activity() {
                     editingKey = false
                     renderGroq()
                     bindRefinementModels()
-                    toast("Clave guardada")
+                    toast(R.string.key_stored)
                 }.onFailure { e ->
                     val reason = when (e) {
-                        is GroqException -> e.message.orEmpty()
-                        is UnknownHostException -> "Sin conexión a internet"
-                        else -> "No se pudo comprobar la clave. ${e.message ?: e.javaClass.simpleName}"
+                        is GroqException -> GroqClient.messageFor(e.status).text(this)
+                        is UnknownHostException -> getString(R.string.error_offline)
+                        else -> getString(R.string.key_unchecked, e.message ?: e.javaClass.simpleName)
                     }
                     say(reason, error = true)
                 }
@@ -154,7 +154,7 @@ class SettingsActivity : Activity() {
 
     private fun bindDictation() {
         val codes = Settings.LANGUAGES.keys.toList()
-        choice(R.id.language, R.id.languageValue, R.string.language, codes, codes.map { LANGUAGE_LABELS[it] ?: it }, settings.language) { settings.language = it }
+        choice(R.id.language, R.id.languageValue, R.string.language, codes, labels(R.array.languages), settings.language) { settings.language = it }
         findViewById<EditText>(R.id.vocabulary).setText(settings.vocabularyRaw)
         findViewById<EditText>(R.id.extraInstructions).setText(settings.extraInstructions)
         toggle(R.id.refineEnabled, hint = R.string.refine_body, value = settings.refineEnabled) {
@@ -176,9 +176,9 @@ class SettingsActivity : Activity() {
             .lines().filter { it.isNotBlank() && ModelOptions.isChatModel(it) }
         val all = (ModelOptions.REFINE_MODELS + fetched + settings.refineModel + settings.refineFallbackModel)
             .filter { it.isNotBlank() }.distinct()
-        val labels = all.map { if (it == ModelOptions.REFINE_DEFAULT) "$it (recomendado)" else it }
+        val labels = all.map { if (it == ModelOptions.REFINE_DEFAULT) getString(R.string.recommended, it) else it }
         choice(R.id.refineModel, R.id.refineModelValue, R.string.refine_model, all, labels, settings.refineModel) { settings.refineModel = it }
-        choice(R.id.refineFallback, R.id.refineFallbackValue, R.string.refine_fallback, listOf("") + all, listOf("Ninguno") + labels, settings.refineFallbackModel) {
+        choice(R.id.refineFallback, R.id.refineFallbackValue, R.string.refine_fallback, listOf("") + all, listOf(getString(R.string.none)) + labels, settings.refineFallbackModel) {
             settings.refineFallbackModel = it
         }
     }
@@ -187,14 +187,14 @@ class SettingsActivity : Activity() {
 
     private fun bindBubble() {
         toggle(R.id.bubbleEnabled, hint = R.string.bubble_enabled_hint, value = settings.bubbleEnabled) { settings.bubbleEnabled = it }
-        choice(R.id.bubbleSize, R.id.bubbleSizeValue, R.string.bubble_size, listOf(36, 44, 56), listOf("Pequeña", "Mediana", "Grande"), settings.bubbleSizeDp) {
+        choice(R.id.bubbleSize, R.id.bubbleSizeValue, R.string.bubble_size, listOf(36, 44, 56), labels(R.array.bubble_sizes), settings.bubbleSizeDp) {
             settings.bubbleSizeDp = it
         }
         toggle(R.id.haptics, settings.haptics) { settings.haptics = it }
         findViewById<Button>(R.id.serviceOn).setOnClickListener { showAccessibilityDisclosure() }
     }
 
-    /** Service off: offer to turn it on. On: offer to turn it off completely (under «Más ajustes»). */
+    /** Service off: offer to turn it on. On: offer to turn it off completely (under "More settings"). */
     private fun renderService(forceOff: Boolean = false) {
         val on = !forceOff && isAccessibilityServiceEnabled(this)
         findViewById<View>(R.id.serviceOff).visibility = if (on) View.GONE else View.VISIBLE
@@ -220,24 +220,24 @@ class SettingsActivity : Activity() {
             header.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 0, 0, if (on) R.drawable.ic_collapse else R.drawable.ic_expand, 0,
             )
-            header.stateDescriptionCompat(if (on) "Desplegado" else "Plegado")
+            header.stateDescriptionCompat(getString(if (on) R.string.expanded else R.string.collapsed))
         }
         open(false)
         header.setOnClickListener { open(rows.visibility != View.VISIBLE) }
 
         choice(R.id.sttModel, R.id.sttModelValue, R.string.stt_model, ModelOptions.STT_MODELS, ModelOptions.STT_MODELS.map {
-            if (it == ModelOptions.STT_DEFAULT) "$it (recomendado)" else "$it (más rápido)"
+            getString(if (it == ModelOptions.STT_DEFAULT) R.string.recommended else R.string.faster, it)
         }, settings.sttModel) { settings.sttModel = it }
         bindRefinementModels()
         toggle(R.id.refineGuard, hint = R.string.refine_guard_hint, value = settings.instructionGuard) { settings.instructionGuard = it }
         choice(
             R.id.maxDuration, R.id.maxDurationValue, R.string.max_duration, listOf(30, 60, 120, 300),
-            listOf("30 segundos", "1 minuto", "2 minutos", "5 minutos"), settings.maxRecordingSec,
+            labels(R.array.durations), settings.maxRecordingSec,
         ) { settings.maxRecordingSec = it }
         toggle(R.id.preferPaste, hint = R.string.prefer_paste_hint, value = settings.preferPaste) { settings.preferPaste = it }
         findViewById<View>(R.id.turnOff).setOnClickListener {
             FlowAccessibilityService.instance?.turnOffCompletely()
-            toast("Servicio de accesibilidad apagado")
+            toast(R.string.service_turned_off)
             // disableSelf() unbinds asynchronously: don't wait for the system setting to catch up.
             renderService(forceOff = true)
         }
@@ -281,7 +281,9 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    private fun labels(array: Int): List<String> = resources.getStringArray(array).asList()
+
+    private fun toast(msg: Int) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     companion object {
         private const val PREF_MODELS = "groq_models"
@@ -289,10 +291,5 @@ class SettingsActivity : Activity() {
             intArrayOf(R.id.extraInstructionsCell, R.id.refineModel, R.id.refineFallback, R.id.refineGuardCell)
         private val REFINEMENT_CONTROLS =
             intArrayOf(R.id.extraInstructions, R.id.refineModel, R.id.refineFallback, R.id.refineGuard)
-        private val LANGUAGE_LABELS = mapOf(
-            "" to "Detectar automáticamente", "es" to "Español", "en" to "Inglés", "ca" to "Catalán",
-            "gl" to "Gallego", "eu" to "Euskera", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano",
-            "de" to "Alemán",
-        )
     }
 }

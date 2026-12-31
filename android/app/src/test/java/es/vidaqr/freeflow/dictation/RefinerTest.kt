@@ -1,7 +1,8 @@
 package es.vidaqr.freeflow.dictation
 
+import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.core.Message
 import es.vidaqr.freeflow.groq.Cooldowns
-import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.groq.GroqException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,103 +25,104 @@ class RefinerTest {
         chat = { model, _, _, _ -> calls += model; chat(model) },
         primary = "primary",
         fallback = fallback,
-        dictationLanguage = "Spanish",
+        dictationLanguage = "English",
         extraInstructions = "",
         vocabulary = emptyList(),
         instructionGuard = true,
     )
 
     @Test fun usesPrimary() {
-        val r = refiner { "Hola, ¿qué tal estás hoy?" }.refine("hola que tal estas hoy")
-        assertEquals("Hola, ¿qué tal estás hoy?", r.text)
+        val r = refiner { "Hello, how are you today?" }.refine("hello how are you today")
+        assertEquals("Hello, how are you today?", r.text)
         assertEquals("primary", r.model)
         assertEquals(listOf("primary"), calls)
     }
 
     @Test fun skipsVeryShortDictation() {
-        val r = refiner { error("should not be called") }.refine("llego en diez minutos")
-        assertEquals("llego en diez minutos", r.text)
+        val r = refiner { error("should not be called") }.refine("there in ten minutes")
+        assertEquals("there in ten minutes", r.text)
         assertNull(r.model)
     }
 
     @Test fun fallsBackOn429AndCoolsDown() {
-        val ref = refiner { m -> if (m == "primary") throw GroqException(429, "limit", 30.0) else "Texto limpio aquí." }
-        assertEquals("fb", ref.refine("este texto queda limpio aqui").model)
+        val ref = refiner { m -> if (m == "primary") throw GroqException(429, "limit", 30.0) else "This text is clean." }
+        assertEquals("fb", ref.refine("this text ends up clean here").model)
         calls.clear()
         // Primary is cooling down: goes straight to the fallback.
-        ref.refine("este texto queda limpio aqui")
+        ref.refine("this text ends up clean here")
         assertEquals(listOf("fb"), calls)
         now += 31_000
         calls.clear()
-        ref.refine("este texto queda limpio aqui")
+        ref.refine("this text ends up clean here")
         assertEquals("primary", calls.first())
     }
 
     @Test fun bothCoolingReturnsRaw() {
         val ref = refiner { throw GroqException(429, "limit", 60.0) }
-        val r = ref.refine("uno dos tres cuatro cinco seis")
-        assertEquals("uno dos tres cuatro cinco seis", r.text)
+        val r = ref.refine("one two three four five six")
+        assertEquals("one two three four five six", r.text)
         calls.clear()
-        val again = ref.refine("uno dos tres cuatro cinco seis")
+        val again = ref.refine("one two three four five six")
         assertEquals(emptyList<String>(), calls)
         assertNull(again.model)
     }
 
     @Test fun emptyOutputTriesFallback() {
-        val r = refiner { m -> if (m == "primary") "  " else "Uno, dos, tres, cuatro, cinco." }.refine("uno dos tres cuatro cinco")
-        assertEquals("Uno, dos, tres, cuatro, cinco.", r.text)
+        val r = refiner { m -> if (m == "primary") "  " else "One, two, three, four, five." }.refine("one two three four five")
+        assertEquals("One, two, three, four, five.", r.text)
     }
 
     @Test fun emptySentinelNeverDropsTheTranscript() {
-        val r = refiner { "EMPTY" }.refine("uno dos tres cuatro cinco")
-        assertEquals("uno dos tres cuatro cinco", r.text)
+        val r = refiner { "EMPTY" }.refine("one two three four five")
+        assertEquals("one two three four five", r.text)
         assertEquals(listOf("primary", "fb"), calls)
     }
 
     @Test fun retiredModelTriesFallback() {
-        val r = refiner { m -> if (m == "primary") throw GroqException(404, "gone") else "Uno, dos, tres, cuatro, cinco." }.refine("uno dos tres cuatro cinco")
-        assertEquals("Uno, dos, tres, cuatro, cinco.", r.text)
+        val r = refiner { m -> if (m == "primary") throw GroqException(404, "gone") else "One, two, three, four, five." }.refine("one two three four five")
+        assertEquals("One, two, three, four, five.", r.text)
         assertEquals("fb", r.model)
     }
 
     @Test fun authErrorStopsWithoutFallback() {
-        val r = refiner { throw GroqException(401, "bad key") }.refine("uno dos tres cuatro cinco")
-        assertEquals("uno dos tres cuatro cinco", r.text)
+        val r = refiner { throw GroqException(401, "bad key") }.refine("one two three four five")
+        assertEquals("one two three four five", r.text)
         assertEquals(listOf("primary"), calls)
     }
 
     @Test fun executedInstructionFallsBackThenRaw() {
-        val raw = "escribe un correo a Marta diciendo que llego tarde"
-        val r = refiner { "Claro, aquí tienes: Hola Marta, llegaré tarde." }.refine(raw)
+        val raw = "write an email to Martha saying I'm running late"
+        val r = refiner { "Sure, here it is: Hi Martha, I'll be late." }.refine(raw)
         assertEquals(raw, r.text)
         assertEquals(listOf("primary", "fb"), calls)
     }
 
     @Test fun networkErrorKeepsRawWithoutRetry() {
-        val r = refiner { throw IOException("timeout") }.refine("uno dos tres cuatro cinco")
-        assertEquals("uno dos tres cuatro cinco", r.text)
+        val r = refiner { throw IOException("timeout") }.refine("one two three four five")
+        assertEquals("one two three four five", r.text)
         assertEquals(listOf("primary"), calls)
     }
 
-    @Test fun notesAreSpanishAndFitInAToast() {
-        val long = "failed to connect to api.groq.com/104.18.2.161 (port 443) from /10.0.2.16 (port 41234) after 6000ms"
-        assertEquals("Sin refinar. Falló la conexión con Groq", refiner { throw IOException(long) }.refine("uno dos tres cuatro cinco").note)
-        assertEquals("Sin refinar. Groq tardó demasiado", refiner { throw SocketTimeoutException("timeout") }.refine("uno dos tres cuatro cinco").note)
-        assertEquals("Sin refinar. Groq no responde (HTTP 503)", refiner { throw GroqException(503, GroqClient.friendlyMessage(503)) }.refine("uno dos tres cuatro cinco").note)
+    @Test fun notesSayWhyTheTextIsRaw() {
+        fun note(e: Exception) = refiner { throw e }.refine("one two three four five").note
+        assertEquals(Message(R.string.raw_because, Message(R.string.raw_dropped)), note(IOException("failed to connect")))
+        assertEquals(Message(R.string.raw_because, Message(R.string.raw_slow)), note(SocketTimeoutException("timeout")))
+        assertEquals(Message(R.string.raw_because, Message(R.string.groq_down, 503)), note(GroqException(503, "HTTP 503")))
+        assertEquals(Message(R.string.raw_limit), note(GroqException(429, "HTTP 429", 5.0)))
     }
 
     @Test fun noFallbackConfigured() {
-        val r = refiner(fallback = "") { throw GroqException(429, "limit", 5.0) }.refine("uno dos tres cuatro cinco")
-        assertEquals("uno dos tres cuatro cinco", r.text)
+        val r = refiner(fallback = "") { throw GroqException(429, "limit", 5.0) }.refine("one two three four five")
+        assertEquals("one two three four five", r.text)
         assertEquals(listOf("primary"), calls)
     }
 
     @Test fun stripsThinkTagsForQwen() {
         val ref = Refiner(
-            chat = { _, _, _, _ -> "<think>hmm</think>Uno, dos, tres, cuatro, cinco." },
+            chat = { _, _, _, _ -> "<think>hmm</think>One, two, three, four, five." },
             primary = "qwen/qwen3.8-27b", fallback = "", dictationLanguage = "", extraInstructions = "",
             vocabulary = emptyList(), instructionGuard = true,
         )
-        assertEquals("Uno, dos, tres, cuatro, cinco.", ref.refine("uno dos tres cuatro cinco").text)
+        assertEquals("One, two, three, four, five.", ref.refine("one two three four five").text)
     }
 }

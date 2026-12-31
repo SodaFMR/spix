@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Genera las figuras SVG del README.
+"""Generates the README's SVG figures.
 
     pip install fonttools uharfbuzz
-    python docs/figuras/generar.py GoogleSansFlex.ttf
+    python docs/figures/generate.py GoogleSansFlex.ttf
 
-La letra es Google Sans Flex (licencia OFL, https://fonts.google.com/specimen/Google+Sans+Flex). El texto se
-convierte en trazados porque un SVG dentro de <img> no puede cargar tipografías.
+The typeface is Google Sans Flex (OFL license, https://fonts.google.com/specimen/Google+Sans+Flex). Text becomes
+paths because an SVG inside <img> cannot load fonts.
 
-Los colores salen de res/values/colors.xml y res/values-night/colors.xml. La burbuja repite las proporciones de
-BubbleView.kt y las luces de Drop.kt, y sus iconos se leen de res/drawable. Sin animación, cada figura muestra su estado final completo. Eso es lo que ve quien tiene activada
-la reducción de movimiento.
+The colours come from res/values/colors.xml and res/values-night/colors.xml. The bubble repeats the proportions of
+BubbleView.kt and the lights of Drop.kt, and its icons are read from res/drawable. Without animation, each figure
+shows its complete final state. That is what people who reduce motion on their device see.
 """
 import math
 import random
@@ -25,10 +25,10 @@ OUT = Path(__file__).parent
 DRAWABLE = OUT.parent.parent / "android/app/src/main/res/drawable"
 
 THEMES = {
-    "oscuro": dict(bg="#191A17", kb="#1D1E1B", key="#2C2E29", text="#E6E5E0", text2="#ACABA6", accent="#C4C8BA",
+    "dark": dict(bg="#191A17", kb="#1D1E1B", key="#2C2E29", text="#E6E5E0", text2="#ACABA6", accent="#C4C8BA",
                    on_accent="#3D4237", card="#2B2D28", rim="#000000", line="#55564F", rec="#DE3730", badge="#1B1C19",
                    amber="#E9B95C", warn="#ED7F64", touch="#FFFFFF"),
-    "claro": dict(bg="#F0EEE9", kb="#E0E0D8", key="#FFFFFF", text="#32332F", text2="#5F5F5B", accent="#5B6055",
+    "light": dict(bg="#F0EEE9", kb="#E0E0D8", key="#FFFFFF", text="#32332F", text2="#5F5F5B", accent="#5B6055",
                   on_accent="#F6F9EB", card="#FFFFFF", rim="#FFFFFF", line="#B3B2AD", rec="#DE3730", badge="#1B1C19",
                   amber="#855300", warn="#9E422C", touch="#32332F"),
 }
@@ -41,15 +41,15 @@ def luminance(color):
 
 
 for _t in THEMES.values():
-    # Brillo de cada bola (el cristal oscuro refleja más, así que lleva menos) y relieve de cada icono.
+    # Shine of each ball (dark glass reflects more, so it gets less) and relief of each icon.
     _t |= {f"s_{k}": f"{.45 + .55 * luminance(_t[k]):.2f}" for k in ("accent", "card", "rec", "badge", "amber")}
     _t |= {f"k_{k}": "rgba(0,0,0,.35)" if luminance(_t[k]) > .4 else "rgba(255,255,255,.45)" for k in ("on_accent", "accent", "amber", "warn")}
 
-# Las figuras grandes llevan los dos temas en el mismo archivo. En el README, <picture> elige solo por ancho, porque
-# cuando alguien fija el tema en su cuenta GitHub anula el resto de la condición de las fuentes con prefers-color-scheme.
-BOTH = {name: f"var(--{name})" for name in THEMES["claro"]}
+# The large figures carry both themes in one file. In the README, <picture> only chooses by width: when someone pins a
+# theme in their account, GitHub drops the rest of the condition from sources that use prefers-color-scheme.
+BOTH = {name: f"var(--{name})" for name in THEMES["light"]}
 BOTH_CSS = ":root{%s}@media (prefers-color-scheme:dark){:root{%s}}" % tuple(
-    ";".join(f"--{k}:{v}" for k, v in THEMES[theme].items()) for theme in ("claro", "oscuro"))
+    ";".join(f"--{k}:{v}" for k, v in THEMES[theme].items()) for theme in ("light", "dark"))
 
 EMPHASIZED = "cubic-bezier(.2,0,0,1)"
 
@@ -59,7 +59,7 @@ def n(v):
     return "0" if s in ("-0", "") else s
 
 
-# ---- Texto --------------------------------------------------------------------------------------------------------
+# ---- Text -----------------------------------------------------------------------------------------------------------
 
 class Type:
     def __init__(self, path):
@@ -91,17 +91,17 @@ class Type:
         return f'<path {attrs} transform="translate({n(x)} {n(y)}) scale({s:.5f} -{s:.5f})" d="{pen.getCommands()}"/>'
 
 
-# ---- Línea de tiempo ----------------------------------------------------------------------------------------------
+# ---- Timeline -------------------------------------------------------------------------------------------------------
 
 class Timeline:
-    """Todas las animaciones de una figura comparten duración, así que no se desincronizan al repetirse."""
+    """All the animations of a figure share one duration, so they stay in step when they repeat."""
 
     def __init__(self, total):
         self.total = total
         self.css = []
 
     def add(self, name, frames, base=""):
-        """frames = [(segundo, css, curva hasta el fotograma siguiente)]"""
+        """frames = [(second, css, easing up to the next frame)]"""
         out = []
         for frame in frames:
             t, css, ease = (*frame, None)[:3]
@@ -110,7 +110,7 @@ class Timeline:
         self.css.append(f".{name}{{{base}{';' if base else ''}animation:{name} {n(self.total)}s linear infinite both}}")
 
     def show(self, name, spans, fade=.12, hidden_base=True):
-        """Visible solo en los intervalos indicados."""
+        """Visible only during the given spans."""
         frames, on_at_start = [], spans[0][0] <= 0
         frames.append((0, f"opacity:{int(on_at_start)}"))
         for a, b in spans:
@@ -130,7 +130,7 @@ def svg(w, h, title, css, body, t):
             f"{body}</svg>\n")
 
 
-# ---- Burbuja, con las medidas de BubbleView.kt ----------------------------------------------------------------------
+# ---- Bubble, with the measures of BubbleView.kt ---------------------------------------------------------------------
 
 def arc(cx, cy, r, start, sweep):
     p = [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in (start, start + sweep)]
@@ -138,7 +138,7 @@ def arc(cx, cy, r, start, sweep):
 
 
 def crescent():
-    """Lo que queda del círculo de radio 0,86 al quitarle otro de 0,88 desplazado abajo y a la derecha."""
+    """What is left of a circle of radius 0.86 without another of 0.88 moved down and to the right."""
     r1, r2, dx, dy = .86, .88, .09, .17
     q = math.hypot(dx, dy)
     a = (r1 ** 2 - r2 ** 2 + q ** 2) / (2 * q)
@@ -152,7 +152,7 @@ CRESCENT = crescent()
 
 
 def lights(keys, t):
-    """Degradados y desenfoques de Drop.kt, en unidades del radio de la bola."""
+    """Gradients and blurs of Drop.kt, in units of the ball's radius."""
     if not keys:
         return ""
     def stop(at, color, k, shine=""):
@@ -189,44 +189,43 @@ def stroked(d, color, width, attrs=""):
 
 def bubble(state, cx, cy, d, t, spin="", halo=""):
     r, g, size = d / 2, d * .075, d * .56
-    if state == "lista":
+    if state == "ready":
         return drop(cx, cy, r, "accent", t, t["rim"]) + icon("mic", cx, cy, size, t["on_accent"], t["k_on_accent"])
-    if state == "configurar":
+    if state == "setup":
         return (drop(cx, cy, r, "card", t, t["accent"]) + icon("mic", cx, cy, size, t["accent"], t["k_accent"])
                 + drop(cx + r * .7, cy - r * .7, d * .13, "amber", t, t["card"]))
-    if state == "grabando":
+    if state == "recording":
         k = min((r + 19) * .7071, r + 8)
         dark = "rgba(0,0,0,.35)"
         return (f'<circle class="{halo}" cx="{n(cx)}" cy="{n(cy)}" r="{n(r + 20)}" fill="{t["rec"]}" fill-opacity=".28" style="transform-origin:{n(cx)}px {n(cy)}px"/>'
                 + drop(cx, cy, r, "rec", t, "#fff") + icon("stop", cx, cy, size, "#fff", dark)
                 + drop(cx - k, cy - k, 13, "badge", t, "#fff") + icon("close", cx - k, cy - k, 16, "#fff", dark))
-    if state == "transcribiendo":
+    if state == "transcribing":
         return (drop(cx, cy, r, "card", t, t["accent"])
                 + f'<circle cx="{n(cx)}" cy="{n(cy)}" r="{n(r * .46)}" fill="none" stroke="{t["accent"]}" stroke-opacity=".22" stroke-width="{n(g)}"/>'
                 + stroked(arc(cx, cy, r * .46, 0, 100), t["accent"], g, f'class="{spin}" style="transform-origin:{n(cx)}px {n(cy)}px"'))
-    if state == "escrito":
+    if state == "done":
         return drop(cx, cy, r, "accent", t, t["rim"]) + icon("check", cx, cy, size, t["on_accent"], t["k_on_accent"])
-    c = "amber" if state == "sin-voz" else "warn"
+    c = "amber" if state == "no-speech" else "warn"
     return drop(cx, cy, r, "card", t, t[c]) + icon("alert", cx, cy, size, t[c], t[f"k_{c}"])
 
 
-SPIN = "@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin .96s steps(12) infinite}"  # 30° cada 80 ms
+SPIN = "@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin .96s steps(12) infinite}"  # 30° every 80 ms
 
 
-# ---- Figura 1: un dictado -------------------------------------------------------------------------------------------
+# ---- Figure 1: a dictation ------------------------------------------------------------------------------------------
 
-# (palabra hablada, sílabas, se queda, texto final, pausa posterior en segundos)
+# (spoken word, syllables, kept, final text, pause afterwards in seconds)
 SPEECH = [
-    ("te", "te", True, "Te", 0), ("mando", "man-DO", True, "mando", 0), ("el", "el", True, "el", 0),
-    ("presupuesto", "pre-su-PUES-to", True, "presupuesto", .06), ("mañana", "ma-ÑA-na", False, None, .42),
-    ("no", "NO", False, None, .08), ("perdón", "per-DÓN", False, None, .34), ("pasado", "pa-SA-do", True, "pasado", 0),
-    ("mañana", "ma-ÑA-na", True, "mañana", .05), ("a", "a", True, "a", 0), ("primera", "pri-ME-ra", True, "primera", 0),
-    ("hora", "HO-ra", True, "hora", 0),
+    ("can", "can", True, "Can", 0), ("you", "you", True, "you", 0), ("send", "SEND", True, "send", 0), ("the", "the", True, "the", 0),
+    ("quote", "QUOTE", True, "quote", .06), ("tomorrow", "to-MOR-row", False, None, .42), ("no", "NO", False, None, .08),
+    ("sorry", "SOR-ry", False, None, .34), ("on", "on", True, "on", 0), ("Friday", "FRI-day", True, "Friday", .05),
+    ("morning", "MOR-ning", True, "morning", 0),
 ]
 
 
 def loudness(syllables, u):
-    """Volumen (0..1) en la posición u (0..1) de una palabra, con un pico por sílaba y más fuerte en la tónica."""
+    """Volume (0..1) at position u (0..1) of a word, with one peak per syllable and a louder stressed one."""
     parts = syllables.split("-")
     total, pos, level = sum(map(len, parts)), 0, 0
     for p in parts:
@@ -241,7 +240,7 @@ def dictation(font, t, cfg):
     tl = Timeline(16)
     REC, SPEAK, TAP = .95, 1.35, .15
 
-    # Cuándo se dice cada palabra
+    # When each word is spoken
     times, now = [], SPEAK
     for word, syl, _, _, pause in SPEECH:
         dur = .115 * len(syl.split("-")) + .035 * len(word) * .5
@@ -295,7 +294,7 @@ def dictation(font, t, cfg):
         tl.add(f"s{k}", [(0, "stroke-dashoffset:1;opacity:0"), (s, "stroke-dashoffset:1;opacity:0"), (s + .01, "stroke-dashoffset:1;opacity:1", EMPHASIZED),
                          (s + .4, "stroke-dashoffset:0;opacity:1"), (16, "stroke-dashoffset:0;opacity:1")])
 
-    # Las palabras que se quedan bajan a su sitio en el texto final
+    # The words that stay move down to their place in the final text
     weight, k = 480, raw_size / end_size
     end_space = font.width("n n", end_size, weight) - 2 * font.width("n", end_size, weight)
     flights, order = [], 0
@@ -320,16 +319,16 @@ def dictation(font, t, cfg):
     WRITTEN = FLY + order * .045 + .55
     tl.add("cap", [(0, "opacity:0"), (FLY + .25, "opacity:0"), (FLY + .4, "opacity:1"), (16, "opacity:1")])
     tl.add("low", [(0, "opacity:1"), (FLY + .25, "opacity:1"), (FLY + .4, "opacity:0"), (16, "opacity:0")], "opacity:0")
-    dot = font.path(".", last[0], last[1], end_size, weight, attrs=f'class="dot" fill="{t["text"]}"')
+    dot = font.path("?", last[0], last[1], end_size, weight, attrs=f'class="dot" fill="{t["text"]}"')
     tl.add("dot", [(0, "opacity:0"), (WRITTEN - .1, "opacity:0"), (WRITTEN, "opacity:1"), (16, "opacity:1")])
     tl.show("c0", [(0, FLY - .1)], .01)
     tl.add("c1", [(0, "opacity:0"), (WRITTEN, "opacity:0"), (WRITTEN + .01, "opacity:1"), (16, "opacity:1")])
 
     def caret(cls, x, y):
         return (f'<g class="{cls}"><rect class="blink" x="{n(x)}" y="{n(y - end_size * .84)}" width="2" height="{n(end_size * 1.08)}" rx="1" fill="{t["accent"]}"/></g>')
-    carets = caret("c0", M, cfg["final_y"][0]) + caret("c1", last[0] + font.width(".", end_size, weight) + 3, last[1])
+    carets = caret("c0", M, cfg["final_y"][0]) + caret("c1", last[0] + font.width("?", end_size, weight) + 3, last[1])
 
-    # La burbuja cambia de estado con cada toque
+    # The bubble changes state with each tap
     d, (bx, by) = 56, cfg["bubble"]
     for lv in range(int((STOP - REC) * 10)):
         at, level = REC + lv / 10, 0
@@ -352,23 +351,23 @@ def dictation(font, t, cfg):
         (at + .08, "opacity:.34;transform:scale(.8)", EMPHASIZED), (at + .42, "opacity:0;transform:scale(1.2)"))]
         + [(16, "opacity:0;transform:scale(.7)")], "opacity:0")
     bubbles = "".join(f'<g class="b{i}">{bubble(s, bx, by, d, t, "spin", "halo")}</g>'
-                      for i, s in enumerate(("lista", "grabando", "transcribiendo", "escrito")))
+                      for i, s in enumerate(("ready", "recording", "transcribing", "done")))
     bubbles += f'<circle class="tap" cx="{n(bx)}" cy="{n(by)}" r="25" fill="{t["touch"]}" style="transform-origin:{n(bx)}px {n(by)}px"/>'
 
-    # Teclado, cortado por el borde inferior
+    # Keyboard, cut by the lower edge
     ky, kh, gap, side = cfg["kb_y"], cfg["key_h"], cfg["key_gap"], cfg["key_side"]
     kw = (W - 2 * side - 9 * gap) / 10
     keys, letters = [], []
-    for r, row in enumerate(("qwertyuiop", "asdfghjklñ")):
+    for r, row in enumerate(("qwertyuiop", "asdfghjkl")):
         for c, ch in enumerate(row):
-            x, y = side + c * (kw + gap), ky + 12 + r * (kh + gap + 2)
+            x, y = side + (c + (10 - len(row)) / 2) * (kw + gap), ky + 12 + r * (kh + gap + 2)
             keys.append(f'<rect x="{n(x)}" y="{n(y)}" width="{n(kw)}" height="{n(kh)}" rx="{cfg["key_r"]}"/>')
             letters.append(font.path(ch, x + kw / 2, y + kh / 2 + 6, 19, anchor="middle"))
 
     tl.add("all", [(0, "opacity:1"), (14.9, "opacity:1"), (15.35, "opacity:0"), (15.99, "opacity:0"), (16, "opacity:1")])
     css = (BOTH_CSS + SPIN + "@keyframes blink{0%,49%{opacity:1}50%,to{opacity:0}}.blink{animation:blink 1.06s step-end infinite}"
            f".wave path{{fill:none;stroke:{t['accent']};stroke-width:3;stroke-linecap:round;transform-origin:inherit}}" + "".join(tl.css))
-    return svg(W, H, "Un dictado, de la voz al texto escrito", css, (
+    return svg(W, H, "A dictation, from speech to typed text", css, (
         f'<clipPath id="p"><rect width="{W}" height="{H}" rx="{cfg["r"]}"/></clipPath><g clip-path="url(#p)">'
         f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/><rect y="{ky}" width="{W}" height="{H - ky}" fill="{t["kb"]}"/>'
         f'<g fill="{t["key"]}">{"".join(keys)}</g><g fill="{t["text2"]}">{"".join(letters)}</g>'
@@ -378,22 +377,22 @@ def dictation(font, t, cfg):
 
 
 DICTATION = {
-    "dictado": dict(w=880, h=404, margin=44, r=28, raw=23.4, final=30.3, pitch=6,
-                    raw_rows=[range(12)], raw_y=[142], wave_y=[78], wave_h=64,
-                    final_rows=[[0, 1, 2, 3, 7, 8, 9, 10, 11]], final_y=[212],
-                    bubble=(808, 262), kb_y=306, key_h=46, key_gap=8, key_side=16, key_r=9),
-    "dictado-movil": dict(w=360, h=452, margin=22, r=24, raw=18.2, final=26, pitch=5.4,
-                          raw_rows=[range(0, 6), range(6, 12)], raw_y=[82, 158], wave_y=[42, 118], wave_h=38,
-                          final_rows=[[0, 1, 2, 3], [7, 8, 9, 10], [11]], final_y=[212, 246, 280],
-                          bubble=(312, 312), kb_y=356, key_h=44, key_gap=5, key_side=6, key_r=7),
+    "dictation": dict(w=880, h=404, margin=44, r=28, raw=25.4, final=33, pitch=6,
+                      raw_rows=[range(11)], raw_y=[142], wave_y=[78], wave_h=64,
+                      final_rows=[[0, 1, 2, 3, 4, 8, 9, 10]], final_y=[214],
+                      bubble=(808, 262), kb_y=306, key_h=46, key_gap=8, key_side=16, key_r=9),
+    "dictation-mobile": dict(w=360, h=432, margin=22, r=24, raw=18.6, final=27, pitch=5.4,
+                             raw_rows=[range(0, 5), range(5, 11)], raw_y=[82, 158], wave_y=[42, 118], wave_h=38,
+                             final_rows=[[0, 1, 2, 3, 4], [8, 9, 10]], final_y=[214, 250],
+                             bubble=(312, 292), kb_y=336, key_h=44, key_gap=5, key_side=6, key_r=7),
 }
 
 
-# ---- Figura 2: recorrido del audio ----------------------------------------------------------------------------------
+# ---- Figure 2: the path of the audio --------------------------------------------------------------------------------
 
 def tile(cx, cy, d, t, glyph, solid=False):
     if glyph == "mic":
-        return bubble("lista", cx, cy, d, t)
+        return bubble("ready", cx, cy, d, t)
     fill, ink = (t["accent"], t["on_accent"]) if solid else (t["card"], t["accent"])
     u = d / 56
     art = {
@@ -406,7 +405,7 @@ def tile(cx, cy, d, t, glyph, solid=False):
 
 
 def journey(font, t, cfg):
-    """Tres recorridos posibles, iluminados por turnos sobre el mismo plano."""
+    """Three possible routes, lit in turn on the same map."""
     W, H = cfg["w"], cfg["h"]
     tl = Timeline(15)
     rails = "".join(f'<path d="{d}"/>' for d in cfg["rails"])
@@ -420,7 +419,7 @@ def journey(font, t, cfg):
     tiles = "".join(tile(x, y, d, t, g, g == "field") for x, y, d, g in cfg["tiles"])
     text = "".join(font.path(s, x, y, size, 500 if strong else 400, anchor, f'fill="{t["text" if strong else "text2"]}"')
                    for s, x, y, size, strong, anchor in cfg["labels"])
-    return svg(W, H, "Recorrido de un dictado", BOTH_CSS + "".join(tl.css), (
+    return svg(W, H, "The path of a dictation", BOTH_CSS + "".join(tl.css), (
         f'<rect width="{W}" height="{H}" rx="{cfg["r"]}" fill="{t["bg"]}"/>'
         f'<g fill="none" stroke="{t["line"]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{rails}</g>'
         f'<g fill="none" stroke="{t["accent"]}" stroke-width="5" stroke-linejoin="round" stroke-dasharray="1">{"".join(lit)}</g>'
@@ -438,13 +437,13 @@ def wide():
                 rails=[f"M{a} {y}H{d}", turbo_out + turbo_in, f"M{c - 102} {y}" + skip],
                 routes=[f"M{a} {y}H{d}", f"M{a} {y}H{b}V{up}{turbo_in}H{d}", f"M{a} {y}H{c - 102}{skip}H{d}"],
                 tiles=[(a, y, 56, "mic"), (b, y, 56, "wave"), (b, up, 44, "wave"), (c, y, 56, "refine"), (d, y, 56, "field")],
-                labels=[("Micrófono", a, 250, 16, 1, "middle"), ("AAC, 16 kHz, mono", a, 271, 13.5, 0, "middle"),
-                        ("Whisper large v3", b, 250, 16, 1, "middle"), ("transcribe el audio", b, 271, 13.5, 0, "middle"),
-                        ("gpt-oss-20b", c, 250, 16, 1, "middle"), ("refina el texto", c, 271, 13.5, 0, "middle"),
-                        ("Campo de texto", d, 250, 16, 1, "middle"), ("se escribe el resultado", d, 271, 13.5, 0, "middle"),
+                labels=[("Microphone", a, 250, 16, 1, "middle"), ("AAC, 16 kHz, mono", a, 271, 13.5, 0, "middle"),
+                        ("Whisper large v3", b, 250, 16, 1, "middle"), ("transcribes the audio", b, 271, 13.5, 0, "middle"),
+                        ("gpt-oss-20b", c, 250, 16, 1, "middle"), ("cleans up the text", c, 271, 13.5, 0, "middle"),
+                        ("Text field", d, 250, 16, 1, "middle"), ("the result is typed", d, 271, 13.5, 0, "middle"),
                         ("Whisper large v3 turbo", b, 42, 16, 1, "middle"),
-                        ("error 429,", b - 14, 134, 13.5, 0, "end"), ("404 o 5xx", b - 14, 151, 13.5, 0, "end"),
-                        ("hasta 4 palabras", c, up + 14, 13.5, 0, "middle")])
+                        ("error 429,", b - 14, 134, 13.5, 0, "end"), ("404 or 5xx", b - 14, 151, 13.5, 0, "end"),
+                        ("up to 4 words", c, up + 14, 13.5, 0, "middle")])
 
 
 def tall():
@@ -456,26 +455,26 @@ def tall():
                 rails=[f"M{x} {a}V{d}", f"M{x} {b}" + turbo, f"M{x} {c - 60}" + skip],
                 routes=[f"M{x} {a}V{d}", f"M{x} {a}{turbo}V{d}", f"M{x} {a}{skip}V{d}"],
                 tiles=[(x, a, 52, "mic"), (x, b, 52, "wave"), (side, u, 40, "wave"), (x, c, 52, "refine"), (x, d, 52, "field")],
-                labels=[("Micrófono", tx, a - 2, 16.5, 1, "start"), ("AAC, 16 kHz, mono", tx, a + 18, 14, 0, "start"),
-                        ("Whisper large v3", tx, b - 2, 16.5, 1, "start"), ("transcribe el audio", tx, b + 18, 14, 0, "start"),
-                        ("Whisper large v3 turbo", tx, u - 2, 16.5, 1, "start"), ("si hay error 429, 404 o 5xx", tx, u + 18, 14, 0, "start"),
-                        ("gpt-oss-20b", tx, c - 14, 16.5, 1, "start"), ("refina el texto si tiene", tx, c + 6, 14, 0, "start"),
-                        ("más de 4 palabras", tx, c + 25, 14, 0, "start"),
-                        ("Campo de texto", tx, d - 2, 16.5, 1, "start"), ("se escribe el resultado", tx, d + 18, 14, 0, "start")])
+                labels=[("Microphone", tx, a - 2, 16.5, 1, "start"), ("AAC, 16 kHz, mono", tx, a + 18, 14, 0, "start"),
+                        ("Whisper large v3", tx, b - 2, 16.5, 1, "start"), ("transcribes the audio", tx, b + 18, 14, 0, "start"),
+                        ("Whisper large v3 turbo", tx, u - 2, 16.5, 1, "start"), ("on error 429, 404 or 5xx", tx, u + 18, 14, 0, "start"),
+                        ("gpt-oss-20b", tx, c - 14, 16.5, 1, "start"), ("cleans up the text if it", tx, c + 6, 14, 0, "start"),
+                        ("has more than 4 words", tx, c + 25, 14, 0, "start"),
+                        ("Text field", tx, d - 2, 16.5, 1, "start"), ("the result is typed", tx, d + 18, 14, 0, "start")])
 
 
-# ---- Estados de la burbuja ------------------------------------------------------------------------------------------
+# ---- Bubble states --------------------------------------------------------------------------------------------------
 
-STATES = {"lista": "Lista", "grabando": "Grabando", "transcribiendo": "Transcribiendo", "escrito": "Texto escrito",
-          "sin-voz": "Sin voz", "error": "Error", "configurar": "Falta configurar"}
+STATES = {"ready": "Ready", "recording": "Recording", "transcribing": "Transcribing", "done": "Text typed",
+          "no-speech": "No speech", "error": "Error", "setup": "Not set up"}
 
 
 def state_icon(state, t):
     tl = Timeline(3.2)
     levels = [.1, .7, .35, .9, .5, .2, .75, .4, .05, .05, .6, .95, .55, .3, .8, .25]
     tl.add("halo", [(i * .2, f"transform:scale({(32 + v * 16) / 48:.3f})") for i, v in enumerate(levels + levels[:1])], "transform:scale(.86)")
-    css = {"grabando": "".join(tl.css), "transcribiendo": SPIN}.get(state, "")
-    h = 104 if state == "grabando" else 68  # solo el halo y el aspa necesitan el alto completo
+    css = {"recording": "".join(tl.css), "transcribing": SPIN}.get(state, "")
+    h = 104 if state == "recording" else 68  # only the halo and the cross need the full height
     return svg(104, h, STATES[state], css, bubble(state, 52, h / 2, 56, t, "spin", "halo"), t)
 
 
@@ -484,8 +483,8 @@ def main():
         sys.exit(__doc__)
     font = Type(sys.argv[1])
     files = {name: dictation(font, BOTH, cfg) for name, cfg in DICTATION.items()}
-    files |= {"recorrido": journey(font, BOTH, wide()), "recorrido-movil": journey(font, BOTH, tall())}
-    files |= {f"burbuja-{s}-{theme}": state_icon(s, t) for s in STATES for theme, t in THEMES.items()}
+    files |= {"journey": journey(font, BOTH, wide()), "journey-mobile": journey(font, BOTH, tall())}
+    files |= {f"bubble-{s}-{theme}": state_icon(s, t) for s in STATES for theme, t in THEMES.items()}
     for name, content in files.items():
         (OUT / f"{name}.svg").write_text(content, encoding="utf-8")
         print(f"{name}.svg  {len(content.encode()) / 1024:.1f} kB")

@@ -2,6 +2,7 @@ package es.vidaqr.freeflow.data
 
 import android.annotation.SuppressLint
 import android.content.Context
+import es.vidaqr.freeflow.R
 import java.io.File
 
 /**
@@ -41,7 +42,7 @@ class PendingTake(context: Context) {
     fun rescueLeftovers() = synchronized(LOCK) {
         val files = app.cacheDir.listFiles()?.filter { it.name.endsWith(".m4a") }.orEmpty()
         val newest = files.filter { durationOf(it) != null }.maxByOrNull { it.lastModified() }
-        if (newest != null) save(newest, durationOf(newest)!!, "La aplicación se cerró antes de terminar")
+        if (newest != null) save(newest, durationOf(newest)!!, app.getString(R.string.reason_app_closed))
         files.forEach { it.delete() }
     }
 

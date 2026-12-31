@@ -158,7 +158,7 @@ class MainActivity : Activity() {
                 setBackgroundResource(if (id == next) R.drawable.btn_filled else R.drawable.btn_tonal)
                 setTextColor(getColor(if (id == next) R.color.on_accent else R.color.on_tonal))
             }
-            row.stateDescriptionCompat(if (done) "Hecho" else "Pendiente")
+            row.stateDescriptionCompat(getString(if (done) R.string.step_done else R.string.step_pending))
         }
         show(R.id.restrictedHint, !a11y)
     }
@@ -197,8 +197,8 @@ class MainActivity : Activity() {
                         ?.setPrimaryClip(ClipData.newPlainText("Spix", outcome.text))
                     app.getString(R.string.pending_done)
                 }
-                DictationPipeline.Outcome.NothingHeard -> "No se detectó voz"
-                is DictationPipeline.Outcome.Failure -> outcome.message
+                DictationPipeline.Outcome.NothingHeard -> app.getString(R.string.nothing_heard)
+                is DictationPipeline.Outcome.Failure -> outcome.message.text(app)
             }
             Work.retryRunning = false
             mainHandler.post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() } // the screen follows Work.onDone

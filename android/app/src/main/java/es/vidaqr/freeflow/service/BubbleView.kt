@@ -231,15 +231,17 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
     }
 
     private fun describe() {
-        contentDescription = when {
-            state == State.RECORDING -> "Grabando. Toca para terminar"
-            state == State.BUSY -> "Transcribiendo"
-            feedback == Feedback.DONE -> "Texto escrito"
-            feedback == Feedback.WARN -> "No se detectó voz"
-            feedback == Feedback.ERROR -> "No se pudo dictar"
-            needsSetup -> "Dictar. Falta configurar Spix"
-            else -> "Dictar"
-        }
+        contentDescription = context.getString(
+            when {
+                state == State.RECORDING -> R.string.bubble_recording
+                state == State.BUSY -> R.string.bubble_busy
+                feedback == Feedback.DONE -> R.string.bubble_done
+                feedback == Feedback.WARN -> R.string.nothing_heard
+                feedback == Feedback.ERROR -> R.string.bubble_failed
+                needsSetup -> R.string.bubble_setup
+                else -> R.string.bubble_dictate
+            },
+        )
     }
 
     private fun startSpinner() {

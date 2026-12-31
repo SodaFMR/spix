@@ -3,6 +3,8 @@ package es.vidaqr.freeflow.dictation
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.core.Message
 import es.vidaqr.freeflow.core.TranscriptText
 import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.PendingTake
@@ -24,29 +26,29 @@ class DictationPipeline(context: Context) {
     private val history = History(app)
 
     sealed class Outcome {
-        data class Text(val text: String, val note: String?) : Outcome()
+        data class Text(val text: String, val note: Message?) : Outcome()
         object NothingHeard : Outcome()
         /** [retryable]: the audio was kept in [PendingTake] and can be retried from the app. */
-        data class Failure(val message: String, val retryable: Boolean) : Outcome()
+        data class Failure(val message: Message, val retryable: Boolean) : Outcome()
     }
 
     /** Consumes [audio]: deleted on success, moved to [PendingTake] on a retryable failure. */
     fun process(audio: File, audioMs: Long): Outcome {
         val outcome = run(audio)
         if (outcome is Outcome.Failure && outcome.retryable && audio.exists()) {
-            PendingTake(app).save(audio, audioMs, outcome.message)
+            PendingTake(app).save(audio, audioMs, outcome.message.text(app))
         } else {
             audio.delete()
         }
         return outcome
     }
 
-    private fun fail(message: String, retryable: Boolean = true) = Outcome.Failure(message, retryable)
+    private fun fail(message: Message, retryable: Boolean = true) = Outcome.Failure(message, retryable)
 
     private fun run(audio: File): Outcome {
         try {
-            val key = secrets.getApiKey() ?: return fail("Falta la clave de Groq")
-            if (!isOnline(app)) return fail("Sin conexión a internet")
+            val key = secrets.getApiKey() ?: return fail(Message(R.string.error_no_key))
+            if (!isOnline(app)) return fail(Message(R.string.error_offline))
             val client = GroqClient(key)
 
             // Vocabulary doubles as a Whisper spelling prompt (Whisper reads at most ~224 tokens).
@@ -63,7 +65,7 @@ class DictationPipeline(context: Context) {
 
             var text = raw
             var model: String? = null
-            var note: String? = null
+            var note: Message? = null
             if (refine) {
                 val r = Refiner(
                     chat = { m, s, u, extra -> client.chat(m, s, u, extra) },
@@ -86,15 +88,15 @@ class DictationPipeline(context: Context) {
             return Outcome.Text(text, note)
         } catch (e: GroqException) {
             // 413 (too long) can never succeed on retry; everything else (429, 5xx, auth fixed later) can.
-            return fail(e.message ?: "Error de Groq", retryable = e.status != 413)
+            return fail(GroqClient.messageFor(e.status), retryable = e.status != 413)
         } catch (e: UnknownHostException) {
-            return fail("Sin conexión con Groq")
+            return fail(Message(R.string.error_no_groq))
         } catch (e: SocketTimeoutException) {
-            return fail("Groq tardó demasiado en responder")
+            return fail(Message(R.string.error_slow))
         } catch (e: IOException) {
-            return fail("Se cortó la conexión con Groq")
+            return fail(Message(R.string.error_dropped))
         } catch (e: Exception) {
-            return fail("Error inesperado (${e.javaClass.simpleName})")
+            return fail(Message(R.string.error_unexpected, e.javaClass.simpleName))
         }
     }
 

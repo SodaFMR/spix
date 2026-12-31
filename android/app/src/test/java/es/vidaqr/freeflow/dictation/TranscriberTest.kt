@@ -26,20 +26,20 @@ class TranscriberTest {
         Transcriber(primary) { calls += it; stt(it) }.transcribe()
 
     @Test fun usesTheChosenModel() {
-        assertEquals("hola", run(turbo) { "hola" })
+        assertEquals("hello", run(turbo) { "hello" })
         assertEquals(listOf(turbo), calls)
     }
 
     @Test fun rateLimitMovesToTheOtherModelAndRemembersIt() {
-        val limited: (String) -> String = { if (it == v3) throw GroqException(429, "limit", 60.0) else "hola" }
-        assertEquals("hola", run(stt = limited))
+        val limited: (String) -> String = { if (it == v3) throw GroqException(429, "limit", 60.0) else "hello" }
+        assertEquals("hello", run(stt = limited))
         assertEquals(listOf(v3, turbo), calls)
         calls.clear()
         run(stt = limited)
         assertEquals(listOf(turbo), calls)
         now += 61_000
         calls.clear()
-        run { "hola" }
+        run { "hello" }
         assertEquals(listOf(v3), calls)
     }
 
@@ -54,7 +54,7 @@ class TranscriberTest {
     @Test fun serverErrorAndRetiredModelMoveToTheOtherModel() {
         for (status in listOf(404, 500, 503)) {
             calls.clear()
-            assertEquals("hola", run { if (it == v3) throw GroqException(status, "x") else "hola" })
+            assertEquals("hello", run { if (it == v3) throw GroqException(status, "x") else "hello" })
             assertEquals(listOf(v3, turbo), calls)
         }
     }
@@ -69,7 +69,7 @@ class TranscriberTest {
 
     @Test fun droppedConnectionRepeatsTheSameModelOnce() {
         var n = 0
-        assertEquals("hola", run { if (n++ == 0) throw IOException("unexpected end of stream") else "hola" })
+        assertEquals("hello", run { if (n++ == 0) throw IOException("unexpected end of stream") else "hello" })
         assertEquals(listOf(v3, v3), calls)
         calls.clear()
         assertThrows(IOException::class.java) { run { throw IOException("reset") } }

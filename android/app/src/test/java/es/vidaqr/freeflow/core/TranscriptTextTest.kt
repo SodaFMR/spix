@@ -7,8 +7,8 @@ import org.junit.Test
 
 class TranscriptTextTest {
     @Test fun parsesVerboseJson() {
-        val body = """{"text":" Hola, ¿qué tal? ","segments":[{"no_speech_prob":0.01}]}"""
-        assertEquals("Hola, ¿qué tal?", TranscriptText.parseTranscription(body))
+        val body = """{"text":" Hello, how are you? ","segments":[{"no_speech_prob":0.01}]}"""
+        assertEquals("Hello, how are you?", TranscriptText.parseTranscription(body))
     }
 
     @Test fun filtersHallucinationOnSilence() {
@@ -36,14 +36,14 @@ class TranscriptTextTest {
     }
 
     @Test fun sanitizeRefined() {
-        assertEquals("Hola.", TranscriptText.sanitizeRefined("  \"Hola.\" "))
+        assertEquals("Hello.", TranscriptText.sanitizeRefined("  \"Hello.\" "))
         assertEquals("", TranscriptText.sanitizeRefined("EMPTY"))
     }
 
     @Test fun stripsThinkTags() {
-        assertEquals("Hola", TranscriptText.stripThinkTags("<think>razono</think>\nHola"))
-        assertEquals("", TranscriptText.stripThinkTags("<think>truncado sin cierre"))
-        assertEquals("Hola <think>x</think>", TranscriptText.stripThinkTags("Hola <think>x</think>"))
+        assertEquals("Hello", TranscriptText.stripThinkTags("<think>reasoning</think>\nHello"))
+        assertEquals("", TranscriptText.stripThinkTags("<think>cut off before the end"))
+        assertEquals("Hello <think>x</think>", TranscriptText.stripThinkTags("Hello <think>x</think>"))
     }
 
     @Test fun detectsExecutedInstruction() {
@@ -65,13 +65,13 @@ class TranscriptTextTest {
     }
 
     @Test fun plainDictationNeverFlagged() {
-        assertFalse(TranscriptText.appearsToHaveExecutedInstruction("nos vemos el jueves", "Nos vemos el miércoles."))
+        assertFalse(TranscriptText.appearsToHaveExecutedInstruction("see you on Thursday", "See you on Wednesday."))
     }
 
     @Test fun promptEcho() {
         assertTrue(TranscriptText.isPromptEcho("Groq, FreeFlow.", "Groq, FreeFlow"))
-        assertFalse(TranscriptText.isPromptEcho("Hablé de Groq", "Groq, FreeFlow"))
-        assertFalse(TranscriptText.isPromptEcho("algo", ""))
+        assertFalse(TranscriptText.isPromptEcho("I talked about Groq", "Groq, FreeFlow"))
+        assertFalse(TranscriptText.isPromptEcho("something", ""))
     }
 
     @Test fun wordCount() {

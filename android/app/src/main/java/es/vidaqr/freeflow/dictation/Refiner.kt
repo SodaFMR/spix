@@ -1,9 +1,12 @@
 package es.vidaqr.freeflow.dictation
 
+import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.core.Message
 import es.vidaqr.freeflow.core.ModelOptions
 import es.vidaqr.freeflow.core.Prompts
 import es.vidaqr.freeflow.core.TranscriptText
 import es.vidaqr.freeflow.groq.Cooldowns
+import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.groq.GroqException
 import java.net.SocketTimeoutException
 
@@ -24,7 +27,7 @@ class Refiner(
     private val vocabulary: List<String>,
     private val instructionGuard: Boolean,
 ) {
-    data class Result(val text: String, val model: String?, val note: String? = null)
+    data class Result(val text: String, val model: String?, val note: Message? = null)
 
     private class SoftFailure : Exception()
 
@@ -35,11 +38,11 @@ class Refiner(
 
         val models = listOf(primary.trim(), fallback.trim()).filter { it.isNotEmpty() }.distinct()
         val available = models.filterNot { Cooldowns.isCooling(it) }
-        if (available.isEmpty()) return Result(transcript, null, "Sin refinar por el límite de Groq")
+        if (available.isEmpty()) return Result(transcript, null, Message(R.string.raw_limit))
 
         val system = Prompts.cleanupSystem(dictationLanguage, extraInstructions, vocabulary)
         val user = Prompts.cleanupUser(transcript)
-        var note: String? = null
+        var note: Message? = null
         for (model in available) {
             try {
                 return Result(attempt(model, system, user, transcript), model)
@@ -47,22 +50,22 @@ class Refiner(
                 when (e.status) {
                     429 -> {
                         Cooldowns.set(model, e.retryAfterSec ?: Cooldowns.DEFAULT_SEC)
-                        note = "Sin refinar por el límite de Groq"
+                        note = Message(R.string.raw_limit)
                         continue
                     }
                     // Retired model or unsupported parameter: the fallback may still work.
                     400, 404 -> {
-                        note = "Groq ya no ofrece el modelo de refinado"
+                        note = Message(R.string.raw_no_model)
                         continue
                     }
                 }
-                return Result(transcript, null, "Sin refinar. ${e.message}")
+                return Result(transcript, null, Message(R.string.raw_because, GroqClient.messageFor(e.status)))
             } catch (e: SoftFailure) {
                 continue
             } catch (e: Exception) {
                 // Network/timeout/parse: keep the raw text rather than retrying and draining battery.
-                val why = if (e is SocketTimeoutException) "Groq tardó demasiado" else "Falló la conexión con Groq"
-                return Result(transcript, null, "Sin refinar. $why")
+                val why = if (e is SocketTimeoutException) R.string.raw_slow else R.string.raw_dropped
+                return Result(transcript, null, Message(R.string.raw_because, Message(why)))
             }
         }
         return Result(transcript, null, note)

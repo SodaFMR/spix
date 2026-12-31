@@ -86,7 +86,7 @@ class Settings(context: Context) {
     companion object {
         const val NAME = "settings"
 
-        /** Languages offered in the UI: code to English name (the name feeds the cleanup prompt). */
+        /** Languages offered in the UI: code to English name (the name feeds the cleanup prompt). R.array.languages has the labels, in this order. */
         val LANGUAGES = linkedMapOf(
             "" to "Auto",
             "es" to "Spanish",

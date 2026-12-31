@@ -38,6 +38,7 @@ import es.vidaqr.freeflow.core.BubbleLayout
 import es.vidaqr.freeflow.core.Box
 import es.vidaqr.freeflow.core.ImeWindows
 import es.vidaqr.freeflow.core.InputTypes
+import es.vidaqr.freeflow.core.Message
 import es.vidaqr.freeflow.data.PendingTake
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
@@ -507,16 +508,16 @@ class FlowAccessibilityService : AccessibilityService() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
                 val tap = when (state) {
-                    BubbleView.State.IDLE -> "Empezar a dictar"
-                    BubbleView.State.RECORDING -> "Terminar el dictado"
+                    BubbleView.State.IDLE -> R.string.action_start
+                    BubbleView.State.RECORDING -> R.string.action_finish
                     BubbleView.State.BUSY -> null
                 }
-                tap?.let { info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, it)) }
+                tap?.let { info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, getString(it))) }
                 if (state == BubbleView.State.IDLE) {
-                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, "Ocultar hasta cerrar el teclado"))
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.action_hide)))
                 }
                 if (state == BubbleView.State.RECORDING) {
-                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.action_cancel_dictation, "Cancelar la grabación"))
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.action_cancel_dictation, getString(R.string.action_cancel_recording)))
                 }
             }
 
@@ -546,7 +547,7 @@ class FlowAccessibilityService : AccessibilityService() {
         dismissedUntilKeyboardCloses = true
         dismissedWindowId = focusedField().windowId
         removeBubble()
-        showNotice("Burbuja oculta hasta que cierres el teclado")
+        showNotice(getString(R.string.notice_hidden))
     }
 
     private fun startRecording() {
@@ -561,7 +562,7 @@ class FlowAccessibilityService : AccessibilityService() {
         }
         // Better now than after the user has spoken.
         if (!DictationPipeline.isOnline(this)) {
-            finishIdle("Sin conexión a internet", BubbleView.Feedback.ERROR)
+            finishIdle(getString(R.string.error_offline), BubbleView.Feedback.ERROR)
             return
         }
         try {
@@ -571,7 +572,7 @@ class FlowAccessibilityService : AccessibilityService() {
                 onError = { recorderFailed() },
             )
         } catch (e: Exception) {
-            showNotice("No se pudo usar el micrófono. Puede que esté ocupado.")
+            showNotice(getString(R.string.notice_mic_busy))
             return
         }
         haptic(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -600,7 +601,7 @@ class FlowAccessibilityService : AccessibilityService() {
     private fun recorderFailed() {
         if (state != BubbleView.State.RECORDING) return
         cancelRecording()
-        showNotice("La grabación se interrumpió")
+        showNotice(getString(R.string.notice_interrupted))
     }
 
     private fun cancelRecording() {
@@ -632,7 +633,7 @@ class FlowAccessibilityService : AccessibilityService() {
             unregisterScreenOff()
             val take = recorder.stop()
             if (take != null && take.durationMs >= MIN_RECORDING_MS) {
-                PendingTake(this@FlowAccessibilityService).save(take.file, take.durationMs, "La pantalla se apagó durante la grabación")
+                PendingTake(this@FlowAccessibilityService).save(take.file, take.durationMs, getString(R.string.reason_screen_off))
             } else {
                 take?.file?.delete()
             }
@@ -664,7 +665,7 @@ class FlowAccessibilityService : AccessibilityService() {
         // Amplitude metering isn't reliable on every device: 0 means "unknown", not silence, so it still uploads.
         if (take.durationMs < MIN_RECORDING_MS || take.peakAmplitude in 1 until SILENCE_PEAK) {
             take.file.delete()
-            return if (take.durationMs < MIN_RECORDING_MS) finishIdle(null, BubbleView.Feedback.NONE) else finishIdle("No se detectó voz", BubbleView.Feedback.WARN)
+            return if (take.durationMs < MIN_RECORDING_MS) finishIdle(null, BubbleView.Feedback.NONE) else finishIdle(getString(R.string.nothing_heard), BubbleView.Feedback.WARN)
         }
         setState(BubbleView.State.BUSY)
         val pipeline = DictationPipeline(this)
@@ -685,13 +686,15 @@ class FlowAccessibilityService : AccessibilityService() {
             is DictationPipeline.Outcome.Text ->
                 TextInserter.insert(this, main, outcome.text, settings.preferPaste) { result ->
                     // Android 13+ already shows what was copied.
-                    val copied = if (Build.VERSION.SDK_INT < 33) "Texto copiado al portapapeles" else null
-                    finishIdle(if (result == TextInserter.Result.COPIED) copied else outcome.note, BubbleView.Feedback.DONE)
+                    val copied = if (Build.VERSION.SDK_INT < 33) getString(R.string.pending_done) else null
+                    finishIdle(if (result == TextInserter.Result.COPIED) copied else outcome.note?.text(this), BubbleView.Feedback.DONE)
                 }
-            DictationPipeline.Outcome.NothingHeard -> finishIdle("No se detectó voz", BubbleView.Feedback.WARN)
+            DictationPipeline.Outcome.NothingHeard -> finishIdle(getString(R.string.nothing_heard), BubbleView.Feedback.WARN)
             is DictationPipeline.Outcome.Failure ->
-                // The notice has two lines (about 60 characters).
-                finishIdle(if (outcome.retryable) "${outcome.message}. Audio guardado." else outcome.message, BubbleView.Feedback.ERROR)
+                finishIdle(
+                    (if (outcome.retryable) Message(R.string.failed_audio_kept, outcome.message) else outcome.message).text(this),
+                    BubbleView.Feedback.ERROR,
+                )
         }
     }
 

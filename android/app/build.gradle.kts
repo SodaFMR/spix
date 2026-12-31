@@ -20,8 +20,8 @@ android {
         applicationId = "es.vidaqr.freeflow"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     signingConfigs {
@@ -59,9 +59,9 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = false
-        // Spanish-only UI built in code in a few places; version nags need network and aren't actionable here.
+        // Version nags need network and aren't actionable here.
         // ObsoleteSdkInt: AAPT still needs the adaptive icon under mipmap-anydpi-v26.
-        disable += setOf("ObsoleteSdkInt", "SetTextI18n", "NewerVersionAvailable", "AndroidGradlePluginVersion", "GradleDependency")
+        disable += setOf("ObsoleteSdkInt", "NewerVersionAvailable", "AndroidGradlePluginVersion", "GradleDependency")
     }
 }
 

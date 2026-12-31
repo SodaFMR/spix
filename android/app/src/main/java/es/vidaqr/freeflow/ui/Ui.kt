@@ -62,7 +62,7 @@ fun Activity.showAccessibilityDisclosure() {
         .setMessage(R.string.disclosure_body)
         .setPositiveButton(R.string.disclosure_accept) { _, _ ->
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, "En la lista, activa «${getString(R.string.a11y_label)}»", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.disclosure_next, getString(R.string.a11y_label)), Toast.LENGTH_LONG).show()
         }
         .setNegativeButton(R.string.cancel, null)
         .show()

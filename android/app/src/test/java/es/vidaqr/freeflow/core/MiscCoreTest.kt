@@ -42,13 +42,13 @@ class MiscCoreTest {
     }
 
     @Test fun promptIncludesLanguageVocabAndExtras() {
-        val p = Prompts.cleanupSystem("Spanish", "Tutea siempre", listOf("Groq", "FreeFlow"))
+        val p = Prompts.cleanupSystem("Spanish", "Use British spelling", listOf("Groq", "FreeFlow"))
         assertTrue(p.startsWith("You are a literal dictation cleanup layer"))
         assertTrue(p.contains("primarily in Spanish"))
-        assertTrue(p.contains("Tutea siempre"))
+        assertTrue(p.contains("Use British spelling"))
         assertTrue(p.contains("Groq, FreeFlow"))
         val plain = Prompts.cleanupSystem("", "", emptyList())
         assertEquals(Prompts.CLEANUP_SYSTEM, plain)
-        assertTrue(Prompts.cleanupUser("hola").contains("<<<RAW_TRANSCRIPTION\nhola\nRAW_TRANSCRIPTION"))
+        assertTrue(Prompts.cleanupUser("hello").contains("<<<RAW_TRANSCRIPTION\nhello\nRAW_TRANSCRIPTION"))
     }
 }

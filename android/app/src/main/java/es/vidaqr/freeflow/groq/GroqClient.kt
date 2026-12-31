@@ -1,6 +1,8 @@
 package es.vidaqr.freeflow.groq
 
+import es.vidaqr.freeflow.R
 import es.vidaqr.freeflow.core.GroqDuration
+import es.vidaqr.freeflow.core.Message
 import es.vidaqr.freeflow.core.TranscriptText
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,7 +94,7 @@ class GroqClient(private val apiKey: String) {
         conn.outputStream.use { it.write(bytes) }
         val json = JSONObject(execute(conn))
         val message = json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-            ?: throw IOException("Respuesta inválida del modelo")
+            ?: throw IOException("Invalid response from the model")
         return if (message.isNull("content")) "" else message.optString("content", "")
     }
 
@@ -113,7 +115,7 @@ class GroqClient(private val apiKey: String) {
         if (status in 200..299) return conn.inputStream.use { readCapped(it) }
         conn.errorStream?.use { readCapped(it) } // read to the end so the connection can be reused
         val retry = if (status == 429) rateLimitSeconds(conn) else null
-        throw GroqException(status, friendlyMessage(status), retry)
+        throw GroqException(status, "HTTP $status", retry)
     }
 
     private fun readCapped(input: InputStream): String {
@@ -123,7 +125,7 @@ class GroqClient(private val apiKey: String) {
             val n = input.read(buf)
             if (n < 0) break
             out.write(buf, 0, n)
-            if (out.size() > MAX_RESPONSE_BYTES) throw IOException("Respuesta demasiado grande")
+            if (out.size() > MAX_RESPONSE_BYTES) throw IOException("Response too large")
         }
         return out.toString("UTF-8")
     }
@@ -204,15 +206,14 @@ class GroqClient(private val apiKey: String) {
                 .onFailure { socketLeftOpen = false }
         }
 
-        /** Short enough for the bubble's notice: two lines hold about 60 characters. */
-        fun friendlyMessage(status: Int): String = when (status) {
-            401 -> "Groq rechaza la clave"
-            403 -> "La clave no tiene permiso para este modelo"
-            404 -> "Groq ya no ofrece el modelo elegido"
-            413 -> "El audio es demasiado largo para Groq"
-            429 -> "Límite de peticiones de Groq alcanzado"
-            in 500..599 -> "Groq no responde (HTTP $status)"
-            else -> "Error de Groq (HTTP $status)"
+        fun messageFor(status: Int): Message = when (status) {
+            401 -> Message(R.string.groq_bad_key)
+            403 -> Message(R.string.groq_forbidden)
+            404 -> Message(R.string.groq_no_model)
+            413 -> Message(R.string.groq_too_long)
+            429 -> Message(R.string.groq_limit)
+            in 500..599 -> Message(R.string.groq_down, status)
+            else -> Message(R.string.groq_error, status)
         }
     }
 }

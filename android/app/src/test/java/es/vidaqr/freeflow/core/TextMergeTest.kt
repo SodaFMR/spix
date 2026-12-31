@@ -5,33 +5,33 @@ import org.junit.Test
 
 class TextMergeTest {
     @Test fun emptyField() {
-        val r = TextMerge.insert("", 0, 0, "Hola mundo.")
-        assertEquals("Hola mundo.", r.text)
+        val r = TextMerge.insert("", 0, 0, "Hello team.")
+        assertEquals("Hello team.", r.text)
         assertEquals(11, r.cursor)
     }
 
     @Test fun appendsWithSpace() {
-        val r = TextMerge.insert("Hola", 4, 4, "qué tal")
-        assertEquals("Hola qué tal", r.text)
-        assertEquals(12, r.cursor)
+        val r = TextMerge.insert("Hey", 3, 3, "you there")
+        assertEquals("Hey you there", r.text)
+        assertEquals(13, r.cursor)
     }
 
     @Test fun unknownSelectionAppends() {
-        assertEquals("Hola qué tal", TextMerge.insert("Hola", -1, -1, "qué tal").text)
+        assertEquals("Hey you there", TextMerge.insert("Hey", -1, -1, "you there").text)
     }
 
     @Test fun insertsInMiddleWithSpacesBothSides() {
-        val r = TextMerge.insert("unotres", 3, 3, "dos")
-        assertEquals("uno dos tres", r.text)
+        val r = TextMerge.insert("onethree", 3, 3, "two")
+        assertEquals("one two three", r.text)
         assertEquals(8, r.cursor)
     }
 
     @Test fun replacesSelection() {
-        assertEquals("Hola Ana", TextMerge.insert("Hola Pepe", 5, 9, "Ana").text)
+        assertEquals("Hello Ann", TextMerge.insert("Hello Pete", 6, 10, "Ann").text)
     }
 
     @Test fun noSpaceBeforePunctuation() {
-        assertEquals("Hola, qué tal", TextMerge.insert("Hola", 4, 4, ", qué tal").text)
+        assertEquals("Hello, you there", TextMerge.insert("Hello", 5, 5, ", you there").text)
     }
 
     @Test fun noSpaceAfterOpeningMark() {
@@ -39,11 +39,11 @@ class TextMergeTest {
     }
 
     @Test fun keepsExistingWhitespace() {
-        assertEquals("Hola qué", TextMerge.insert("Hola ", 5, 5, "qué").text)
+        assertEquals("Hey you", TextMerge.insert("Hey ", 4, 4, "you").text)
     }
 
     @Test fun reversedSelectionIsNormalized() {
-        assertEquals("Hola Ana", TextMerge.insert("Hola Pepe", 9, 5, "Ana").text)
+        assertEquals("Hello Ann", TextMerge.insert("Hello Pete", 10, 6, "Ann").text)
     }
 
     @Test fun reportsInsertedSpan() {
@@ -53,23 +53,23 @@ class TextMergeTest {
     }
 
     @Test fun lowerCaseAfterCommaSemicolonOrColon() {
-        assertEquals("Hola, te mando el presupuesto.", TextMerge.insert("Hola,", 5, 5, "Te mando el presupuesto.").text)
-        assertEquals("Hola, te mando", TextMerge.insert("Hola, ", 6, 6, "Te mando").text)
+        assertEquals("Hello, here is the quote.", TextMerge.insert("Hello,", 6, 6, "Here is the quote.").text)
+        assertEquals("Hello, here is", TextMerge.insert("Hello, ", 7, 7, "Here is").text)
         assertEquals("Vale; él viene", TextMerge.insert("Vale; ", 6, 6, "Él viene").text)
-        assertEquals("mañana no", TextMerge.fit("Mañana no", "Nota: ", ""))
+        assertEquals("not today", TextMerge.fit("Not today", "Note: ", ""))
     }
 
     @Test fun capitalStaysWhereASentenceStarts() {
-        assertEquals("Te mando", TextMerge.fit("Te mando", "", ""))
-        assertEquals(" Te mando", TextMerge.fit("Te mando", "Hecho.", ""))
-        assertEquals("Te mando", TextMerge.fit("Te mando", "Hola, Juan:\n", ""))
-        assertEquals(" Juan", TextMerge.fit("Juan", "Hola", ""))
+        assertEquals("Here is", TextMerge.fit("Here is", "", ""))
+        assertEquals(" Here is", TextMerge.fit("Here is", "Done.", ""))
+        assertEquals("Here is", TextMerge.fit("Here is", "Hello, John:\n", ""))
+        assertEquals(" John", TextMerge.fit("John", "Hello", ""))
     }
 
     @Test fun capitalStaysInAcronymsAndEnglishI() {
-        assertEquals("I think so", TextMerge.fit("I think so", "Bueno, ", ""))
-        assertEquals("API nueva", TextMerge.fit("API nueva", "Bueno, ", ""))
-        assertEquals("McDonald abre", TextMerge.fit("McDonald abre", "Bueno, ", ""))
+        assertEquals("I think so", TextMerge.fit("I think so", "Well, ", ""))
+        assertEquals("API keys", TextMerge.fit("API keys", "Well, ", ""))
+        assertEquals("McDonald opens", TextMerge.fit("McDonald opens", "Well, ", ""))
         assertEquals("¿Vienes?", TextMerge.fit("¿Vienes?", "Oye, ", ""))
     }
 
