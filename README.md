@@ -9,7 +9,7 @@ Voice dictation for Android. When a keyboard is open, a bubble with a microphone
 </picture>
 </p>
 
-The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 133 kB. The interface is available in English and Spanish.
+The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 135 kB. The interface is available in English and Spanish.
 
 ## The path of a dictation
 
@@ -28,15 +28,17 @@ When a dictation fails because of a connection problem or an error at Groq, the 
 
 ## Bubble states
 
+The bubble imitates HiLight, the light on the back of the Pixel 11 Pro. It uses Gemini's colours to dictate and a plain colour for each result.
+
 | State | Meaning |
 | :-: | :-- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-ready-dark.svg"><img src="docs/figures/bubble-ready-light.svg" width="80" alt="Bubble with a microphone"></picture><br>Ready | A tap starts recording. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-recording-dark.svg"><img src="docs/figures/bubble-recording-light.svg" width="80" alt="Red bubble with a white square and a small cross"></picture><br>Recording | The halo follows the volume of the voice. A tap on the bubble ends the recording and a tap on the cross cancels it. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-transcribing-dark.svg"><img src="docs/figures/bubble-transcribing-light.svg" width="80" alt="Bubble with a spinning arc"></picture><br>Transcribing | Groq is processing the audio. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-done-dark.svg"><img src="docs/figures/bubble-done-light.svg" width="80" alt="Bubble with a check mark"></picture><br>Typed | The text is in the field. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-no-speech-dark.svg"><img src="docs/figures/bubble-no-speech-light.svg" width="80" alt="Bubble with an amber exclamation mark"></picture><br>No speech | No speech was detected in the recording. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-error-dark.svg"><img src="docs/figures/bubble-error-light.svg" width="80" alt="Bubble with a red exclamation mark"></picture><br>Error | The dictation failed. A notice over the keyboard gives the reason. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/bubble-setup-dark.svg"><img src="docs/figures/bubble-setup-light.svg" width="80" alt="Bubble with an amber dot in the corner"></picture><br>Not set up | The Groq key or the microphone permission is missing. |
+| <img src="docs/figures/bubble-ready.svg" width="80" alt="Bubble with blue, pink and yellow light and a microphone"><br>Ready | A tap starts recording. |
+| <img src="docs/figures/bubble-recording.svg" width="80" alt="Bubble with a white square, light that turns and a small cross"><br>Recording | The light turns and its glow follows the volume of the voice. A tap on the bubble ends the recording and a tap on the cross cancels it. |
+| <img src="docs/figures/bubble-transcribing.svg" width="80" alt="Bubble with light that turns quickly"><br>Transcribing | Groq is processing the audio. |
+| <img src="docs/figures/bubble-done.svg" width="80" alt="Teal bubble with a check mark"><br>Typed | The text is in the field. |
+| <img src="docs/figures/bubble-no-speech.svg" width="80" alt="Yellow bubble with an exclamation mark"><br>No speech | No speech was detected in the recording. |
+| <img src="docs/figures/bubble-error.svg" width="80" alt="Pink bubble with an exclamation mark"><br>Error | The dictation failed. A notice over the keyboard gives the reason. |
+| <img src="docs/figures/bubble-setup.svg" width="80" alt="Grey bubble with a yellow dot in the corner"><br>Not set up | The Groq key or the microphone permission is missing. |
 
 Drag the bubble to move it. Hold it to hide it until the keyboard closes.
 
@@ -45,7 +47,7 @@ Drag the bubble to move it. Hold it to hide it until the keyboard closes.
 The screens follow the design of Android 17's Settings app. From Android 12 on, they take their colours from the phone's theme, in light and dark mode.
 
 <p>
-  <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the red bubble above the keyboard">
+  <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the bubble above the keyboard">
   <img src="docs/screenshots/main.webp" width="32%" alt="Main screen of Spix with the dictation history">
   <img src="docs/screenshots/settings.webp" width="32%" alt="Settings screen of Spix">
 </p>
@@ -65,21 +67,15 @@ Android rejects the installation if the phone already has a copy signed with ano
 
 ## Resource use
 
-| Measure | 0.1.0 | 0.2.0 |
+| Measure | 0.4.0 | 0.5.0 |
 | :-- | --: | --: |
-| CPU during 60 s without a keyboard | 1.3&nbsp;ms | 0.4&nbsp;ms |
-| CPU to open and close the keyboard ten times | 28 to 29&nbsp;ms | 124 to 154&nbsp;ms |
+| CPU during 5 s with the bubble in view | 0.7&nbsp;ms | 0.8&nbsp;ms |
+| CPU to open and close the keyboard six times | 42&nbsp;ms | 47&nbsp;ms |
+| CPU during 6 s of recording | 123&nbsp;ms | 323&nbsp;ms |
 
-Version 0.2.0 does more work when the keyboard opens. In that same test, the bubble of 0.1.0 did not react in time.
+In version 0.5.0 the light turns while recording, and the bubble is redrawn 20 times per second. The light stays still if animations are off or battery saver is on, and then those 6 s take 148&nbsp;ms.
 
-Version 0.3.0 was compared with 0.2.0 in a different test, with the Messages app.
-
-| Measure | 0.2.0 | 0.3.0 |
-| :-- | --: | --: |
-| CPU during 15 s without a keyboard | 0.3&nbsp;ms | 0.2&nbsp;ms |
-| CPU to open and close the keyboard ten times | 93&nbsp;ms | 100&nbsp;ms |
-
-All the measurements were taken in an Android emulator. Battery use on a phone has not been measured.
+The measurements were taken in an Android emulator, with a simulated voice. Battery use on a phone has not been measured.
 
 ## Development
 
@@ -107,7 +103,7 @@ The app depends only on the Kotlin standard library. The interface texts are in 
 
 The figures on this page are generated with [`docs/figures/generate.py`](docs/figures/generate.py).
 
-Bug reports and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). Before opening a pull request, run the tests and lint with the commands above.
+Bug reports and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). Before opening a pull request, run the tests and lint with the commands above. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
 
 ## Versions
 
@@ -119,9 +115,12 @@ Each version has a tag in Git.
 | [`v0.2.0`](https://github.com/SodaFMR/spix/compare/v0.1.0...v0.2.0) | Bubble with more states, retry for failed dictations and theme colours |
 | [`v0.3.0`](https://github.com/SodaFMR/spix/compare/v0.2.0...v0.3.0) | The name Spix, screens with the Android 17 design and a bubble with relief |
 | [`v0.4.0`](https://github.com/SodaFMR/spix/compare/v0.3.0...v0.4.0) | Interface in English and Spanish, and the repository in English |
+| [`v0.5.0`](https://github.com/SodaFMR/spix/compare/v0.4.0...v0.5.0) | Bubble with the light of HiLight, and the MIT license |
 
 All versions share the internal identifier `es.vidaqr.freeflow`, so each one installs as an update of the previous one if it is signed with the same key.
 
 ## Origin and license
+
+Spix is published under the [MIT license](LICENSE).
 
 The app adapts to Android the instructions and model options of [FreeFlow](https://github.com/zachlatta/freeflow), by Zach Latta, published under the MIT license. The license text is in [`FreeFlow-MIT.txt`](android/licenses/FreeFlow-MIT.txt). The icons are Google's [Material Symbols](https://github.com/google/material-design-icons), under the [Apache 2.0 license](android/licenses/Material-Symbols-Apache-2.0.txt). A friend made version 0.1.0.
