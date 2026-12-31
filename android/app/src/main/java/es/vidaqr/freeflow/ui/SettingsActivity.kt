@@ -196,6 +196,9 @@ class SettingsActivity : Activity() {
         choice(R.id.bubbleSize, R.id.bubbleSizeValue, R.string.bubble_size, listOf(36, 44, 56), labels(R.array.bubble_sizes), settings.bubbleSizeDp) {
             settings.bubbleSizeDp = it
         }
+        choice(R.id.bubbleMode, R.id.bubbleModeValue, R.string.bubble_mode, listOf(false, true), labels(R.array.bubble_modes), settings.bubbleStrip) {
+            settings.bubbleStrip = it
+        }
         toggle(R.id.haptics, settings.haptics) { settings.haptics = it }
         findViewById<Button>(R.id.serviceOn).setOnClickListener {
             // The main screen has the steps for when Android blocks it.

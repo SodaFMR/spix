@@ -61,6 +61,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("bubble_free", false)
         set(v) = prefs.edit().putBoolean("bubble_free", v).apply()
 
+    /** While recording: false = the button itself, true = a strip of light on the keyboard's top row. */
+    var bubbleStrip: Boolean
+        get() = prefs.getBoolean("bubble_strip", false)
+        set(v) = prefs.edit().putBoolean("bubble_strip", v).apply()
+
     /** Place of the free bubble across the screen, 0 (left) to 1 (right). Up to 0.5.0 only the side was saved. */
     var bubbleX: Float
         get() = prefs.getFloat("bubble_x", if (prefs.getBoolean("bubble_right", true)) 1f else 0f)

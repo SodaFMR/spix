@@ -39,6 +39,7 @@ import es.vidaqr.freeflow.core.Box
 import es.vidaqr.freeflow.core.ImeWindows
 import es.vidaqr.freeflow.core.InputTypes
 import es.vidaqr.freeflow.core.Message
+import es.vidaqr.freeflow.core.VoiceLevel
 import es.vidaqr.freeflow.data.PendingTake
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
@@ -50,7 +51,6 @@ import es.vidaqr.freeflow.ui.MainActivity
 import es.vidaqr.freeflow.ui.PermissionActivity
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * Shows the dictation bubble only while a keyboard is on screen over an editable, non-password field.
@@ -77,6 +77,7 @@ class FlowAccessibilityService : AccessibilityService() {
     private var imeWindow: AccessibilityWindowInfo? = null
     private var imeInside: Inside? = null
     private var keyboardSurface: KeyboardSurface? = null
+    private var look: BubbleView.Look? = null
     /** The keyboard was on the move the last time it was looked at. */
     private var imeSliding = false
     /** Landscape extract-mode keyboard: no edge to sit on, and dragging must not overwrite the saved lift. */
@@ -109,14 +110,6 @@ class FlowAccessibilityService : AccessibilityService() {
     /** Posted when a take starts, to run once it is long enough to be sent: a slip of the finger costs no network. */
     private val warmUpRunnable = Runnable { GroqClient.warmUp() }
     private val editorRunnable = Runnable { readEditor() }
-    private val levelRunnable = object : Runnable {
-        override fun run() {
-            if (!recorder.isRecording) return
-            val amp = recorder.pollAmplitude()
-            bubble?.level = sqrt(amp / 32767f) * 1.4f
-            main.postDelayed(this, LEVEL_POLL_MS)
-        }
-    }
 
     // Strong reference: SharedPreferences only keeps listeners weakly.
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -317,6 +310,7 @@ class FlowAccessibilityService : AccessibilityService() {
         // but re-check once in case the IME window didn't move (e.g. it was hidden during the rotation).
         usableCache = null
         imeInside = null
+        look = null // colours, density
         if (!::settings.isInitialized) return
         // A keyboard rect from the old orientation can lie off the new screen; fall back to the default area.
         ime?.let { k -> val u = usableBox(); if (k.bottom > u.bottom || k.right > u.right) ime = null }
@@ -344,7 +338,7 @@ class FlowAccessibilityService : AccessibilityService() {
             }
             removeBubble()
         }
-        val view = BubbleView(this, d)
+        val view = BubbleView(this, look?.takeIf { it.diameterPx == d } ?: BubbleView.Look(this, d).also { look = it })
         view.state = state
         view.needsSetup = needsSetup()
         setupAccessibility(view)
@@ -388,8 +382,9 @@ class FlowAccessibilityService : AccessibilityService() {
 
     /**
      * The idle button goes on the keyboard's microphone or where the person dropped it ([Settings.bubbleFree]),
-     * measured from the keyboard's top edge so it follows keyboards of any height. While dictating, the strip fills the
-     * keyboard's top row; for a free bubble, or with no keyboard to fill, it floats around the button's place.
+     * measured from the keyboard's top edge so it follows keyboards of any height. While recording, it gets a cross at
+     * its side. If a strip is preferred ([Settings.bubbleStrip]), it fills the keyboard's top row until the text is
+     * ready; for a free bubble, or with no keyboard to fill, it floats around the button's place.
      */
     private fun place(view: BubbleView, lp: WindowManager.LayoutParams): Box {
         val density = resources.displayMetrics.density
@@ -411,20 +406,28 @@ class FlowAccessibilityService : AccessibilityService() {
                 BubbleLayout.free(kb, usable, reach, radius, settings.bubbleX, (settings.bubbleLiftDp * density).roundToInt())
             else -> BubbleLayout.onMicrophone(kb, usable, radius, density)
         }
-        val box = if (state == BubbleView.State.IDLE) {
-            val left = cx - view.idleSizePx / 2
-            val top = cy - view.idleSizePx / 2
-            Box(left, top, left + view.idleSizePx, top + view.idleSizePx)
-        } else {
+        val side = view.idleSizePx
+        val towardsLeft = BubbleLayout.tickOnRight(usable, cx)
+        val box: Box
+        if (state != BubbleView.State.IDLE && settings.bubbleStrip) {
             val docked = imeVisible && !settings.bubbleFree && (gboard?.row != null || !fullscreen)
-            val strip = if (docked) {
+            box = if (docked) {
                 gboard?.row ?: BubbleLayout.dockedStrip(kb, density)
             } else {
                 val height = maxOf(view.diameterPx + (12 * density).roundToInt(), (48 * density).roundToInt())
                 BubbleLayout.floatingStrip(usable, cx, cy, height * 9 / 2, height, (8 * density).roundToInt())
             }
-            view.shapeStrip(strip.width, strip.height, docked, docked || BubbleLayout.tickOnRight(usable, cx))
-            strip
+            val end = if (docked) (STRIP_INSET_DP * density).roundToInt() else box.height / 2
+            val tick = if (docked || towardsLeft) box.width - end else end
+            view.shape(BubbleView.Shape(box.width, box.height, tick, box.width - tick, strip = true, docked))
+        } else if (state == BubbleView.State.RECORDING) {
+            val apart = view.diameterPx + (8 * density).roundToInt()
+            box = BubbleLayout.withCross(usable, cx, cy, side, apart)
+            val docked = imeVisible && !settings.bubbleFree
+            view.shape(BubbleView.Shape(box.width, box.height, cx - box.left, cx - box.left + if (towardsLeft) -apart else apart, docked = docked))
+        } else {
+            box = Box(cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side)
+            view.shape(BubbleView.Shape(side, side, side / 2))
         }
         lp.width = box.width
         lp.height = box.height
@@ -453,7 +456,12 @@ class FlowAccessibilityService : AccessibilityService() {
         }
         val surface = keyboardSurface ?: KeyboardSurface(this).also { keyboardSurface = it }
         if (surface.windowId != inside.windowId) surface.attach(inside.windowId)
-        if (surface.show(box.left - inside.frame.left, box.top - inside.frame.top, box.width, box.height, view::paint)) {
+        val drawn = (0 until BubbleView.PARTS).all { id ->
+            val p = view.part(id)
+            if (p == null) surface.hide(id)
+            p == null || surface.show(id, box.left + p.left - inside.frame.left, box.top + p.top - inside.frame.top, p.width, p.height, p.scale, if (id == BubbleView.LIGHT) 1f else view.buttons) { view.paint(id, it) }
+        }
+        if (drawn) {
             view.surface = surface
         } else {
             view.surface = null
@@ -682,8 +690,9 @@ class FlowAccessibilityService : AccessibilityService() {
             return
         }
         haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+        val voice = VoiceLevel()
+        bubble?.listen = { seconds -> voice.next(recorder.pollAmplitude(), seconds) }
         setState(BubbleView.State.RECORDING)
-        main.postDelayed(levelRunnable, LEVEL_POLL_MS)
         registerScreenOff()
         setTyping(true)
         main.postDelayed(warmUpRunnable, MIN_RECORDING_MS)
@@ -711,7 +720,6 @@ class FlowAccessibilityService : AccessibilityService() {
     }
 
     private fun cancelRecording() {
-        main.removeCallbacks(levelRunnable)
         main.removeCallbacks(warmUpRunnable)
         unregisterScreenOff()
         recorder.cancel()
@@ -734,7 +742,6 @@ class FlowAccessibilityService : AccessibilityService() {
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (state != BubbleView.State.RECORDING) return
-            main.removeCallbacks(levelRunnable)
             main.removeCallbacks(warmUpRunnable)
             unregisterScreenOff()
             val take = recorder.stop()
@@ -763,7 +770,6 @@ class FlowAccessibilityService : AccessibilityService() {
 
     private fun stopAndProcess() {
         if (state != BubbleView.State.RECORDING) return
-        main.removeCallbacks(levelRunnable)
         main.removeCallbacks(warmUpRunnable)
         unregisterScreenOff()
         haptic(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -943,7 +949,8 @@ class FlowAccessibilityService : AccessibilityService() {
         private const val GBOARD_ROW = "com.google.android.inputmethod.latin:id/keyboard_header_view_holder"
         /** Gboard's microphone is a disc of 34 dp. */
         private const val MIC_SIZE_DP = 36
-        private const val LEVEL_POLL_MS = 100L
+        /** Gboard's own buttons at the ends of its strip. */
+        private const val STRIP_INSET_DP = 23
         private const val NO_WINDOW = -1
         private const val EDITOR_WAIT_MS = 350L
         private const val EDITOR_ASKS = 3

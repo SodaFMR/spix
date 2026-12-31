@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    tools:ignore="TooManyViews">
 
     <LinearLayout
         android:id="@+id/header"
@@ -229,6 +231,19 @@
                     android:id="@+id/bubbleEnabled"
                     style="@style/Toggle"
                     android:text="@string/bubble_enabled" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bubbleMode"
+                style="@style/CellMid">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/bubble_mode" />
+
+                <TextView
+                    android:id="@+id/bubbleModeValue"
+                    style="@style/Body" />
             </LinearLayout>
 
             <LinearLayout

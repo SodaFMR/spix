@@ -114,6 +114,13 @@ object BubbleLayout {
         return Box(left, top, left + w, top + height)
     }
 
+    /** Room for the button, which stays where it is, and for the cross at [apart] from it, towards the middle of the screen. */
+    fun withCross(usable: Box, cx: Int, cy: Int, side: Int, apart: Int): Box {
+        val left = cx - side / 2 - if (tickOnRight(usable, cx)) apart else 0
+        return Box(left, cy - side / 2, left + side + apart, cy - side / 2 + side)
+    }
+
+    /** What finishes goes at the right, and what discards at the left, unless the button is on the left half of the screen. */
     fun tickOnRight(usable: Box, cx: Int): Boolean = cx > (usable.left + usable.right) / 2
 
     private fun inside(usable: Box, top: Int, side: Int, x: Int, y: Int): Pair<Int, Int> {

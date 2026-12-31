@@ -138,6 +138,17 @@ class BubbleLayoutTest {
         }
     }
 
+    @Test fun theButtonStaysWhereItIsWhenItGetsACross() {
+        for (cx in listOf(300, 800)) {
+            val box = BubbleLayout.withCross(screen, cx, 1400, side = 144, apart = 132)
+            assertEquals(144 + 132, box.width)
+            assertEquals(1400 - 72, box.top)
+            // The cross goes towards the middle of the screen, so there is always room for it.
+            assertEquals(cx, if (BubbleLayout.tickOnRight(screen, cx)) box.right - 72 else box.left + 72)
+            assertTrue(box in screen)
+        }
+    }
+
     @Test fun boxContainsAndGrows() {
         assertTrue(keyboard in screen)
         assertFalse(screen in keyboard)
