@@ -7,9 +7,11 @@
 The typeface is Google Sans Flex (OFL license, https://fonts.google.com/specimen/Google+Sans+Flex). Text becomes
 paths because an SVG inside <img> cannot load fonts.
 
-The colours come from res/values/colors.xml and res/values-night/colors.xml. The bubble repeats the proportions of
-BubbleView.kt. Its lights are read from Light.kt and its icons from res/drawable. Without animation, each figure
-shows its complete final state. That is what people who reduce motion on their device see.
+The colours of the bubble are read from res/values/colors.xml and res/values-night/colors.xml, and its icons from
+res/drawable. Its proportions are those of Glow.kt and BubbleView.kt. Without animation, each figure shows its complete
+final state. That is what people who reduce motion on their device see.
+
+It also writes the launcher icon, which is the idle bubble: res/drawable/ic_launcher_foreground.xml.
 """
 import math
 import random
@@ -24,7 +26,6 @@ from fontTools.pens.transformPen import TransformPen
 OUT = Path(__file__).parent
 APP = OUT.parent.parent / "android/app/src/main"
 DRAWABLE = APP / "res/drawable"
-LIGHT = (APP / "java/es/vidaqr/freeflow/service/Light.kt").read_text(encoding="utf-8")
 
 THEMES = {
     "dark": dict(bg="#191A17", kb="#1D1E1B", key="#2C2E29", text="#E6E5E0", text2="#ACABA6", accent="#C4C8BA",
@@ -32,6 +33,11 @@ THEMES = {
     "light": dict(bg="#F0EEE9", kb="#E0E0D8", key="#FFFFFF", text="#32332F", text2="#5F5F5B", accent="#5B6055",
                   on_accent="#F6F9EB", card="#FFFFFF", line="#B3B2AD", touch="#32332F"),
 }
+
+for _theme, _folder in (("light", "values"), ("dark", "values-night")):
+    _xml = (APP / f"res/{_folder}/colors.xml").read_text(encoding="utf-8")
+    THEMES[_theme] |= {_name.replace("_", ""): f"#{_value}" for _name, _value in
+                       re.findall(r'name="(glow_\d|done|on_done|amber|warn)">#FF([0-9A-F]{6})', _xml)}
 
 # The large figures carry both themes in one file. In the README, <picture> only chooses by width: when someone pins a
 # theme in their account, GitHub drops the rest of the condition from sources that use prefers-color-scheme.
@@ -111,63 +117,99 @@ class Timeline:
 
 
 def svg(w, h, title, css, body):
-    body = lights(body) + body
+    body = defs(body) + body
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n(w)} {n(h)}" width="{n(w)}" height="{n(h)}" role="img">'
             f"<title>{title}</title><style>{css}"
             "@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>"
             f"{body}</svg>\n")
 
 
-# ---- Bubble, with the measures of BubbleView.kt ---------------------------------------------------------------------
+# ---- Bubble, with the measures of Glow.kt and BubbleView.kt -----------------------------------------------------------
 
-def argb(value):
-    return f"#{value[2:]}", int(value[:2], 16) / 255
-
-
-FALLOFF = [(float(at), float(k)) for at, k in zip(*(re.findall(r"([\d.]+)f", re.search(rf"val {name} = floatArrayOf\((.*?)\)", LIGHT)[1])
-                                                   for name in ("FALLOFF_AT", "FALLOFF")))]
-LAMPS = [(*map(float, lamp[:3]), *argb(lamp[3]))
-         for lamp in re.findall(r"Lamp\((-?[\d.]+)f, ([\d.]+)f, ([\d.]+)f, 0x([0-9A-F]{8})", LIGHT.split("val GEMINI")[1].split("val TEAL")[0])]
-PLAIN_LAMP = [(*map(float, lamp[:3]), *argb(lamp[3]))
-              for lamp in re.findall(r"Glow\(color, Lamp\((-?[\d.]+)f, ([\d.]+)f, ([\d.]+)f, 0x([0-9A-F]{8})", LIGHT)]
-BASE = {name.lower(): f"#{value}" for name, value in re.findall(r"val (TEAL|YELLOW|PINK|OFF) = plain\(0xFF([0-9A-F]{6})", LIGHT)}
-BASE["gemini"] = "#" + re.search(r"val GEMINI = Glow\(\s*0xFF([0-9A-F]{6})", LIGHT)[1]
-REST_ANGLE = -48
-SHADE = "#1B3FC4"
-INK = "#15201E"
+GRID, DOT = 5.1, 1.5
 
 
-def lights(body):
-    """The gradients of Light.kt that the figure uses, in units of the disc's radius."""
-    def gradient(name, r, stops, cx=0, cy=0):
-        return (f'<radialGradient id="{name}" gradientUnits="userSpaceOnUse" cx="{n(cx)}" cy="{n(cy)}" r="{n(r)}">'
-                + "".join(f'<stop offset="{n(at)}" stop-color="{c}" stop-opacity="{k:.3f}"/>' for at, c, k in stops) + "</radialGradient>")
-    out = []
-    for prefix, lamps in (("g", LAMPS), ("p", PLAIN_LAMP)):
-        for i, (angle, distance, reach, color, k) in enumerate(lamps):
-            if f"#{prefix}{i})" in body:
-                a = math.radians(angle)
-                out.append(gradient(f"{prefix}{i}", reach, [(at, color, k * f) for at, f in FALLOFF], distance * math.cos(a), distance * math.sin(a)))
-    if "#shade)" in body:
-        out.append(gradient("shade", .86, [(0, SHADE, .6), (.45, SHADE, .49), (1, SHADE, 0)]))
-    if "#bloom)" in body:
-        fall = [(0, .8), (.5, .8), (.62, .68), (.75, .37), (.88, .1), (1, 0)]
-        out.append(gradient("fall", 1.5, [(at, "#fff", k) for at, k in fall]) + '<mask id="bloom" x="-1.5" y="-1.5" width="3" height="3" maskUnits="userSpaceOnUse"><circle r="1.5" fill="url(#fall)"/></mask>')
+def smooth(a, b, x):
+    k = max(0, min(1, (x - a) / (b - a)))
+    return k * k * (3 - 2 * k)
+
+
+def defs(body):
+    """The gradients the figure uses. The light is drawn with the theme's colours over the bare keyboard."""
+    t, out = BOTH, []
+
+    def stops(items):
+        return "".join(f'<stop offset="{n(at)}" stop-color="{c}" stop-opacity="{k:.3f}"/>' for at, c, k in items)
+    if "#chip)" in body:
+        out.append(f'<radialGradient id="chip">{stops([(0, t["glow1"], .4), (.45, t["glow1"], .48), (.78, t["glow1"], .94), (1, t["glow2"], .92)])}</radialGradient><clipPath id="disc"><circle r="18"/></clipPath>')
+    if "#body)" in body:
+        fall = [(q / 2.2, t["glow1"], min(1, 1.1 * math.exp(-q * q))) for q in (0, .3, .6, .9, 1.2, 1.6, 2.2)]
+        out.append(f'<linearGradient id="body" x1="0" y1="1" x2="0" y2="0">{stops(fall)}</linearGradient>'
+                   f'<radialGradient id="wave">{stops([(at, t["glow1"], .75 * (1 - smooth(0, 1, at))) for at in (0, .25, .5, .75, 1)])}</radialGradient>'
+                   f'<linearGradient id="open">{stops([(0, "#fff", 0), (.2, "#fff", 1), (.8, "#fff", 1), (1, "#fff", 0)])}</linearGradient>'
+                   f'<linearGradient id="up" x1="0" y1="1" x2="0" y2="0">{stops([(0, "#fff", 1), (.3, "#fff", .8), (.85, "#fff", 0)])}</linearGradient>')
+        for i, (r, k) in enumerate(HALFTONE):
+            half = GRID / 2
+            out.append(f'<pattern id="dots{i}" width="{GRID}" height="{GRID}" patternUnits="userSpaceOnUse" fill="{t["glow4"]}">'
+                       + "".join(f'<circle cx="{n(x)}" cy="{n(y)}" r="{r}"/>' for x, y in ((half / 2, half / 2), (half * 1.5, half * 1.5))) + "</pattern>"
+                       f'<linearGradient id="run{i}">{stops([(0, "#fff", 0), (.5 - .3 * k, "#fff", 0), (.5 - .22 * k, "#fff", 1), (.5 + .3 * k, "#fff", 1), (.5 + .42 * k, "#fff", 0), (1, "#fff", 0)])}</linearGradient>')
     return f'<defs>{"".join(out)}</defs>' if out else ""
 
 
-def light(cx, cy, r, kind, reach=0, spin="", halo=""):
-    """The disc with its lamps, over a bloom that fades out at [reach]. `spin` turns the light and `halo` scales the bloom."""
-    prefix, lamps = ("g", LAMPS) if kind == "gemini" else ("p", PLAIN_LAMP)
-    turned = f'<g transform="rotate({REST_ANGLE})">' if kind == "gemini" else "<g>"
+# Radius of the dots and how much of their run has that size or more
+HALFTONE = [(.5, 1), (.9, .72), (1.35, .42)]
 
-    def paint(size):
-        return (turned + (f'<g class="{spin}">' if spin else "<g>") + f'<circle r="{size}" fill="{BASE[kind]}"/>'
-                + "".join(f'<circle r="{size}" fill="url(#{prefix}{i})"/>' for i in range(len(lamps))) + "</g></g>")
-    bloom = ""
-    if reach:
-        bloom = f'<g transform="scale({reach / r / 1.5:.3f})"><g{f""" class="{halo}" """ if halo else ""}><g mask="url(#bloom)">{paint(1.5)}</g></g></g>'
-    return f'<g transform="translate({n(cx)} {n(cy)}) scale({n(r)})">{bloom}{paint(1)}</g>'
+
+def chip_dots(r):
+    """(x, y, radius, brightness) of the halftone dots at rest, from the centre of a disc [r] dp in radius."""
+    out = []
+    for row in range(int(2 * r / (GRID / 2)) + 1):
+        y = row * GRID / 2
+        x = 0 if row % 2 == 0 else GRID / 2
+        while x < 2 * r + GRID / 2:
+            far = math.hypot(x - r, y - r)
+            size = (1 - smooth(0, 1.5 * r, abs(x - 1.6 * r))) * (.3 + .7 * smooth(.25 * r, r, far)) * DOT
+            if size > .25 and far < r + size:
+                out.append((x - r, y - r, size, .36 + .56 * smooth(.2 * r, r, far)))
+            x += GRID
+    return out
+
+
+def chip(cx, cy, d, t):
+    u = d / 36
+    dots = "".join(f'<circle cx="{n(x)}" cy="{n(y)}" r="{n(r)}" opacity="{n(min(1, k / .92))}"/>' for x, y, r, k in chip_dots(18))
+    return (f'<g transform="translate({n(cx)} {n(cy)}) scale({n(u)})"><circle r="18" fill="{t["bg"]}"/><circle r="18" fill="url(#chip)"/>'
+            f'<g fill="{t["glow3"]}" clip-path="url(#disc)">{dots}</g></g>')
+
+
+def strip(x, y, w, h, t, state, uid, floating=False):
+    """The keyboard's top row while dictating. `voice` stretches the light and `run` moves the dots across."""
+    u = 1 if floating else h / 49
+    w, h = w / u, h / u
+    r = h / 2 if floating else 23
+    top = r if floating else 0
+    shape = f"M0 {n(top)}V{n(h - r)}A{n(r)} {n(r)} 0 0 0 {n(r)} {n(h)}H{n(w - r)}A{n(r)} {n(r)} 0 0 0 {n(w)} {n(h - r)}V{n(top)}"
+    shape += f"A{n(r)} {n(r)} 0 0 0 {n(w - r)} 0H{n(r)}A{n(r)} {n(r)} 0 0 0 0 {n(top)}z" if floating else "V0H0z"
+    side = h * .42
+    rim = f"M0 {n(h - r - side + r * .6)}V{n(h - r)}A{n(r)} {n(r)} 0 0 0 {n(r)} {n(h)}H{n(w - r)}A{n(r)} {n(r)} 0 0 0 {n(w)} {n(h - r)}V{n(h - r - side + r * .6)}"
+    waves = "".join(f'<ellipse class="drift{i % 2}" cx="{n(w * at)}" cy="{n(h)}" rx="{n(max(60, w * .15))}" ry="{n(h * tall)}" fill="url(#wave)"/>'
+                    for i, (at, tall) in enumerate(((.14, .82), (.4, .6), (.63, .9), (.9, .7))))
+    run = w * 1.3
+    dots = "".join(f'<mask id="m{uid}{i}" maskUnits="userSpaceOnUse" x="0" y="0" width="{n(w)}" height="{n(h)}"><rect class="run-{state}" '
+                   f'x="{n(-run / 2)}" width="{n(run)}" height="{n(h)}" fill="url(#run{i})" style="--run:{n(w)}px"/></mask>'
+                   f'<g mask="url(#m{uid}{i})"><rect width="{n(w)}" height="{n(h)}" fill="url(#dots{i})"/></g>' for i in range(3))
+    buttons = ""
+    if state == "recording":
+        inset, cy, b = (h / 2, h / 2, h / 2 - 6) if floating else (23, h / 2, 17)
+        buttons = (f'<circle cx="{n(inset)}" cy="{n(cy)}" r="{n(b)}" fill="{t["card"]}"/>' + icon("close", inset, cy, b * 1.42, t["text"])
+                   + f'<circle cx="{n(w - inset)}" cy="{n(cy)}" r="{n(b)}" fill="{t["done"]}"/>' + icon("check", w - inset, cy, b * 1.42, t["ondone"]))
+    return (f'<g transform="translate({n(x)} {n(y)}) scale({n(u)})"><clipPath id="c{uid}"><path d="{shape}"/></clipPath><path d="{shape}" fill="{t["bg" if floating else "kb"]}"/>'
+            f'<mask id="o{uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="{n(w)}" height="{n(h)}"><rect class="open-{state}" style="transform-origin:{n(w / 2)}px 0" '
+            f'x="{n(-w * .35)}" width="{n(w * 1.7)}" height="{n(h)}" fill="url(#open)"/></mask>'
+            f'<g clip-path="url(#c{uid})"><g mask="url(#o{uid})"><g class="voice-{state}" style="transform-origin:0 {n(h)}px">'
+            f'<rect y="{n(h - 32)}" width="{n(w)}" height="32" fill="url(#body)"/>{waves}</g>'
+            f'<path d="{rim}" fill="none" stroke="{t["glow3"]}" stroke-width="10" style="filter:blur(1.6px)"/>'
+            f'<mask id="u{uid}"><rect width="{n(w)}" height="{n(h)}" fill="url(#up)"/></mask><g mask="url(#u{uid})">{dots}</g></g></g>{buttons}</g>')
 
 
 def icon(name, cx, cy, size, color):
@@ -179,34 +221,26 @@ def stroked(d, color, width, attrs=""):
     return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{n(width)}" stroke-linecap="round" stroke-linejoin="round" {attrs}/>'
 
 
-def bubble(state, cx, cy, d):
-    r, size, rest = d / 2, d * .56, d / 2 + 6
-    shade = f'<circle transform="translate({n(cx)} {n(cy)}) scale({n(r)})" r=".86" fill="url(#shade)"/>'
-    if state == "ready":
-        return light(cx, cy, r, "gemini", rest) + shade + icon("mic", cx, cy, size, "#fff")
+def bubble(state, cx, cy, d, t):
+    r, size = d / 2, d * .6
+    if state in ("ready", "done"):
+        return chip(cx, cy, d, t) + icon("mic" if state == "ready" else "check", cx, cy, size, t["text"])
     if state == "setup":
-        return (light(cx, cy, r, "off") + icon("mic", cx, cy, size, "#fff")
-                + f'<circle cx="{n(cx + r * .7)}" cy="{n(cy - r * .7)}" r="{n(d * .13)}" fill="{BASE["yellow"]}"/>')
-    if state == "recording":
-        k = min((r + 19) * .7071, r + 8)
-        return (light(cx, cy, r, "gemini", r + 22, "turn", "halo") + shade + icon("stop", cx, cy, size, "#fff")
-                + f'<circle cx="{n(cx - k)}" cy="{n(cy - k)}" r="12.5" fill="#1B1C19" stroke="#5C5D59"/>' + icon("close", cx - k, cy - k, 16, "#fff"))
-    if state == "transcribing":
-        return light(cx, cy, r, "gemini", rest, "fast")
-    if state == "done":
-        return light(cx, cy, r, "teal", rest) + icon("check", cx, cy, size, INK)
-    if state == "no-speech":
-        return light(cx, cy, r, "yellow", rest) + icon("alert", cx, cy, size, INK)
-    return light(cx, cy, r, "pink", rest) + icon("alert", cx, cy, size, "#fff")
+        x, y, u = cx + r * .68, cy - r * .68, d / 36
+        return (f'<circle cx="{n(cx)}" cy="{n(cy)}" r="{n(r - .5)}" fill="{t["card"]}" stroke="{t["line"]}"/>' + icon("mic", cx, cy, size, t["text"])
+                + f'<circle cx="{n(x)}" cy="{n(y)}" r="{n(6 * u)}" fill="{t["bg"]}"/><circle cx="{n(x)}" cy="{n(y)}" r="{n(4.5 * u)}" fill="{t["amber"]}"/>')
+    return f'<circle cx="{n(cx)}" cy="{n(cy)}" r="{n(r)}" fill="{t["amber" if state == "no-speech" else "warn"]}"/>' + icon("alert", cx, cy, size, t["bg"])
 
 
-def grown(level, r):
-    """Scale of the bloom while recording: 45 % of its 22 dp margin in silence, all of it at full volume."""
-    return f"transform:scale({(r + 22 * (.45 + .55 * level)) / (r + 22):.3f})"
+def raised(level):
+    """How much the voice stretches the light: from 14.5 dp in silence to 22 at full volume."""
+    return f"transform:scaleY({.9 + .6 * level:.3f})"
 
 
-# 110 to 270 degrees per second while recording, depending on the voice, and 400 while transcribing
-TURN = "@keyframes turn{to{transform:rotate(360deg)}}.turn{animation:turn 2.4s linear infinite}.fast{animation:turn .9s linear infinite}"
+MOVES = ("@keyframes drift{from{transform:translateX(-26px)}to{transform:translateX(26px)}}"
+         ".drift0{animation:drift 2.6s ease-in-out infinite alternate}.drift1{animation:drift 2.1s ease-in-out infinite alternate-reverse}"
+         "@keyframes run{from{transform:translateX(calc(var(--run)*-.35))}to{transform:translateX(calc(var(--run)*1.5))}}"
+         ".run-recording{animation:run 3.4s linear infinite;transform:translateX(calc(var(--run)*.4))}.run-transcribing{animation:run 1.3s linear infinite}")
 
 
 # ---- Figure 1: a dictation ------------------------------------------------------------------------------------------
@@ -325,18 +359,20 @@ def dictation(font, t, cfg):
     carets = caret("c0", M, cfg["final_y"][0]) + caret("c1", last[0] + font.width("?", end_size, weight) + 3, last[1])
 
     # The bubble changes state with each tap
-    d, (bx, by) = 56, cfg["bubble"]
+    row = cfg["row"]
+    d, bx, by = 36 * row / 49, W - 23 * row / 49, cfg["kb_top"] + row / 2
     for lv in range(int((STOP - REC) * 10)):
         at, level = REC + lv / 10, 0
         for (a, b), (_, syl, *_r) in zip(times, SPEECH):
             if a <= at < b:
                 level = loudness(syl, (at - a) / (b - a))
         levels.append((at, level))
-    smooth, frames = 0, [(0, grown(0, d / 2))]
+    eased, frames = 0, [(0, raised(0))]
     for at, level in levels:
-        smooth = level if level >= smooth else smooth * .6 + level * .4
-        frames.append((at, grown(smooth, d / 2)))
-    tl.add("halo", frames + [(STOP, grown(0, d / 2)), (16, grown(0, d / 2))], grown(.4, d / 2))
+        eased = level if level >= eased else eased * .6 + level * .4
+        frames.append((at, raised(eased)))
+    tl.add("voice-recording", frames + [(STOP, raised(0)), (16, raised(0))])
+    tl.add("open-recording", [(0, "transform:scaleX(0)"), (REC, "transform:scaleX(0)", "cubic-bezier(.3,.6,.4,1)"), (REC + .5, "transform:none"), (16, "transform:none")])
     DONE = WRITTEN + 1.1
     tl.add("b0", [(0, "opacity:1"), (REC, "opacity:1"), (REC + .08, "opacity:0"), (DONE, "opacity:0"), (DONE + .08, "opacity:1"), (16, "opacity:1")])
     tl.show("b1", [(REC, STOP)], .08)
@@ -346,13 +382,14 @@ def dictation(font, t, cfg):
         (at - TAP - .2, "opacity:0;transform:scale(1.25)", EMPHASIZED), (at - .03, "opacity:.34;transform:scale(.8)"),
         (at + .08, "opacity:.34;transform:scale(.8)", EMPHASIZED), (at + .42, "opacity:0;transform:scale(1.2)"))]
         + [(16, "opacity:0;transform:scale(.7)")], "opacity:0")
-    bubbles = "".join(f'<g class="b{i}">{bubble(s, bx, by, d)}</g>'
-                      for i, s in enumerate(("ready", "recording", "transcribing", "done")))
-    bubbles += f'<circle class="tap" cx="{n(bx)}" cy="{n(by)}" r="25" fill="{t["touch"]}" style="transform-origin:{n(bx)}px {n(by)}px"/>'
+    bubbles = "".join(f'<g class="b{i}">{part}</g>' for i, part in enumerate((
+        bubble("ready", bx, by, d, t), strip(0, cfg["kb_top"], W, row, t, "recording", "r"),
+        strip(0, cfg["kb_top"], W, row, t, "transcribing", "t"), bubble("done", bx, by, d, t))))
+    bubbles += f'<circle class="tap" cx="{n(bx)}" cy="{n(by)}" r="22" fill="{t["touch"]}" style="transform-origin:{n(bx)}px {n(by)}px"/>'
 
-    # Keyboard, cut by the lower edge. The bubble sits on its toolbar, where the keyboard has its own microphone
+    # Keyboard, cut by the lower edge. The bubble sits on its top row, where the keyboard has its own microphone
     top = cfg["kb_top"]
-    strip = "".join(f"M{n(x)} {n(by - 11)}v22" for x in cfg["strip"])
+    lines = "".join(f"M{n(x)} {n(by - 11)}v22" for x in cfg["lines"])
     ky, kh, gap, side = cfg["kb_y"], cfg["key_h"], cfg["key_gap"], cfg["key_side"]
     kw = (W - 2 * side - 9 * gap) / 10
     keys, letters = [], []
@@ -363,12 +400,12 @@ def dictation(font, t, cfg):
             letters.append(font.path(ch, x + kw / 2, y + kh / 2 + 6, 19, anchor="middle"))
 
     tl.add("all", [(0, "opacity:1"), (14.9, "opacity:1"), (15.35, "opacity:0"), (15.99, "opacity:0"), (16, "opacity:1")])
-    css = (BOTH_CSS + TURN + "@keyframes blink{0%,49%{opacity:1}50%,to{opacity:0}}.blink{animation:blink 1.06s step-end infinite}"
+    css = (BOTH_CSS + MOVES + "@keyframes blink{0%,49%{opacity:1}50%,to{opacity:0}}.blink{animation:blink 1.06s step-end infinite}"
            f".wave path{{fill:none;stroke:{t['accent']};stroke-width:3;stroke-linecap:round;transform-origin:inherit}}" + "".join(tl.css))
     return svg(W, H, "A dictation, from speech to typed text", css, (
         f'<clipPath id="p"><rect width="{W}" height="{H}" rx="{cfg["r"]}"/></clipPath><g clip-path="url(#p)">'
         f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/><rect y="{top}" width="{W}" height="{H - top}" fill="{t["kb"]}"/>'
-        f'<path d="{strip}" stroke="{t["key"]}" stroke-width="2" stroke-linecap="round"/>'
+        f'<path d="{lines}" stroke="{t["key"]}" stroke-width="2" stroke-linecap="round"/>'
         f'<g fill="{t["key"]}">{"".join(keys)}</g><g fill="{t["text2"]}">{"".join(letters)}</g>'
         f'<g class="all">{"".join(bars)}<g fill="{t["text2"]}">{"".join(raws)}</g>'
         f'<g fill="none" stroke="{t["text2"]}" stroke-width="1.6" stroke-dasharray="1">{"".join(marks)}</g>'
@@ -379,11 +416,11 @@ DICTATION = {
     "dictation": dict(w=880, h=404, margin=44, r=28, raw=25.4, final=33, pitch=6,
                       raw_rows=[range(11)], raw_y=[142], wave_y=[78], wave_h=64,
                       final_rows=[[0, 1, 2, 3, 4, 8, 9, 10]], final_y=[214],
-                      bubble=(830, 274), kb_top=240, strip=(280, 530), kb_y=306, key_h=46, key_gap=8, key_side=16, key_r=9),
+                      kb_top=240, row=58, lines=(280, 530), kb_y=306, key_h=46, key_gap=8, key_side=16, key_r=9),
     "dictation-mobile": dict(w=360, h=432, margin=22, r=24, raw=18.6, final=27, pitch=5.4,
                              raw_rows=[range(0, 5), range(5, 11)], raw_y=[82, 158], wave_y=[42, 118], wave_h=38,
                              final_rows=[[0, 1, 2, 3, 4], [8, 9, 10]], final_y=[214, 250],
-                             bubble=(326, 305), kb_top=273, strip=(100, 194), kb_y=336, key_h=44, key_gap=5, key_side=6, key_r=7),
+                             kb_top=273, row=54, lines=(110, 214), kb_y=336, key_h=44, key_gap=5, key_side=6, key_r=7),
 }
 
 
@@ -391,7 +428,7 @@ DICTATION = {
 
 def tile(cx, cy, d, t, glyph, solid=False):
     if glyph == "mic":
-        return bubble("ready", cx, cy, d)
+        return bubble("ready", cx, cy, d, t)
     fill, ink = (t["accent"], t["on_accent"]) if solid else (t["card"], t["accent"])
     u = d / 56
     art = {
@@ -469,12 +506,47 @@ STATES = {"ready": "Ready", "recording": "Recording", "transcribing": "Transcrib
 
 
 def state_icon(state):
+    if state not in ("recording", "transcribing"):
+        return svg(56, 56, STATES[state], BOTH_CSS, bubble(state, 28, 28, 56, BOTH))
     tl = Timeline(3.2)
     levels = [.1, .7, .35, .9, .5, .2, .75, .4, .05, .05, .6, .95, .55, .3, .8, .25]
-    tl.add("halo", [(i * .2, grown(v, 28)) for i, v in enumerate(levels + levels[:1])], grown(.4, 28))
-    css = {"recording": TURN + "".join(tl.css), "transcribing": TURN}.get(state, "")
-    h = 104 if state == "recording" else 70  # only the bloom and the cross need the full height
-    return svg(104, h, STATES[state], css, bubble(state, 52, h / 2, 56))
+    tl.add("voice-recording", [(i * .2, raised(v)) for i, v in enumerate(levels + levels[:1])])
+    return svg(224, 56, STATES[state], BOTH_CSS + MOVES + "".join(tl.css if state == "recording" else ()),
+               strip(0, 0, 224, 56, BOTH, state, "s", floating=True))
+
+
+# ---- Launcher icon --------------------------------------------------------------------------------------------------
+
+def launcher():
+    """The idle bubble in the dark theme. The launcher keeps a copy of it, so its colours are fixed."""
+    t, u = THEMES["dark"], 26 / 18
+    old = (DRAWABLE / "ic_launcher_foreground.xml").read_text(encoding="utf-8")
+    mic = re.search(r'fillColor="#FFFFFFFF" android:pathData="([^"]+)"', old)[1]
+    disc = "M28,54a26,26 0,1 0,52 0a26,26 0,1 0,-52 0z"
+    glow = "".join(f'                <item android:color="#{round(k * 255):02X}{c[1:]}" android:offset="{at}" />\n'
+                   for at, c, k in ((0, t["glow1"], .4), (.45, t["glow1"], .48), (.78, t["glow1"], .94), (1, t["glow2"], .92)))
+    shades = {}
+    for x, y, r, k in chip_dots(18):
+        r, x, y = r * u, 54 + x * u, 54 + y * u
+        shades.setdefault(round(min(1, k / .92) * 5) / 5, []).append(f"M{n(x - r)},{n(y)}a{n(r)},{n(r)} 0,1 0,{n(2 * r)} 0a{n(r)},{n(r)} 0,1 0,{n(-2 * r)} 0z")
+    dots = "".join(f'        <path android:fillColor="#{round(k * 255):02X}{t["glow3"][1:]}" android:pathData="{"".join(ds)}" />\n' for k, ds in sorted(shades.items()))
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- The idle bubble: a 52dp disc with the light and the dots of service/Glow.kt, and the microphone. Written by
+     docs/figures/generate.py. Microphone: Material Symbols Rounded, Apache 2.0, licenses/Material-Symbols-Apache-2.0.txt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="{disc}">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="26">
+{glow}            </gradient>
+        </aapt:attr>
+    </path>
+    <group>
+        <clip-path android:pathData="{disc}" />
+{dots}    </group>
+    <path android:fillColor="#FFFFFFFF" android:pathData="{mic}" />
+</vector>
+"""
 
 
 def main():
@@ -484,6 +556,7 @@ def main():
     files = {name: dictation(font, BOTH, cfg) for name, cfg in DICTATION.items()}
     files |= {"journey": journey(font, BOTH, wide()), "journey-mobile": journey(font, BOTH, tall())}
     files |= {f"bubble-{s}": state_icon(s) for s in STATES}
+    (DRAWABLE / "ic_launcher_foreground.xml").write_text(launcher(), encoding="utf-8")
     for name, content in files.items():
         (OUT / f"{name}.svg").write_text(content, encoding="utf-8")
         print(f"{name}.svg  {len(content.encode()) / 1024:.1f} kB")
