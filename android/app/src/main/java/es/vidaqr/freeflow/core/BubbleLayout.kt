@@ -60,12 +60,36 @@ object BubbleLayout {
     private const val ROW_MIN_DP = 40
     private const val ROW_MAX_DP = 49
     private const val MIC_FROM_RIGHT_DP = 23
+    private const val KEY_MIN_DP = 20
+    /** In landscape they get wide. */
+    private const val KEY_WIDTH_DP = 120
+    private const val KEY_HEIGHT_DP = 80
 
     private fun rowHeight(kb: Box, density: Float) = (kb.height * ROW).coerceIn(ROW_MIN_DP * density, ROW_MAX_DP * density).roundToInt()
 
-    /** Landscape "extract" IMEs cover nearly the whole screen with their own text box and keys. */
+    /** What the description of a keyboard's microphone has in it. Some keyboards are only in English. */
+    fun voiceWords(language: String): List<String> = listOfNotNull(
+        when (language) {
+            "es", "gl", "pt" -> "voz"
+            "ca" -> "veu"
+            "fr", "it" -> "vocal"
+            "de" -> "sprach"
+            "eu" -> "ahots"
+            else -> null
+        },
+        "voice",
+        "mic",
+    )
+
+    /** The size of a key or of a toolbar's button, and not one that is out of sight at the end of a toolbar. */
+    fun isKey(box: Box, kb: Box, density: Float): Boolean {
+        return box.width.toFloat() in KEY_MIN_DP * density..KEY_WIDTH_DP * density && box.height <= KEY_HEIGHT_DP * density &&
+            box.left >= kb.left && box.right <= kb.right && (box.top + box.bottom) / 2 in kb.top..kb.bottom
+    }
+
+    /** Landscape "extract" IMEs cover nearly the whole screen with their own text box and keys. Others just take up three quarters of it. */
     fun isFullscreenIme(kb: Box, usable: Box): Boolean =
-        usable.height > 0 && kb.height >= usable.height * 0.7f && kb.width >= usable.width * 0.8f
+        usable.height > 0 && kb.height >= usable.height * 0.85f && kb.width >= usable.width * 0.8f
 
     /** Where a keyboard that is sliding in or out (its box hangs below the screen) sits once it stops. */
     fun atRest(kb: Box, screenBottom: Int): Box {

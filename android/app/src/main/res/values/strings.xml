@@ -6,7 +6,7 @@
     <string name="back_description">Back</string>
     <string name="cancel">Cancel</string>
     <string name="a11y_label">Spix dictation bubble</string>
-    <string name="a11y_description">Shows a bubble with a microphone when a keyboard is open. When you tap it, it records your voice, Groq transcribes it with your key and Spix types the text in the active field. The service checks which text field has the focus. It does not save or send what is on the screen.</string>
+    <string name="a11y_description">Shows a bubble with a microphone when a keyboard is open. When you tap it, it records your voice, Groq transcribes it with your key and Spix types the text in the active field. The service checks which text field has the focus and where the keyboard’s microphone is. It does not save or send what is on the screen.</string>
 
     <!-- Main screen -->
     <string name="usage">Tap the bubble to record and tap it again to type the text. The cross discards the recording. Hold the bubble to hide it until you close the keyboard.</string>
@@ -63,7 +63,7 @@
     <string name="pending_done">Text copied to the clipboard</string>
 
     <string name="disclosure_title">Use of the accessibility service</string>
-    <string name="disclosure_body">Spix uses Android’s accessibility service to know when a keyboard is open in a text field and to type the dictated text in that field.\n\nIt does not save or send what is on the screen. Only the audio you record when you tap the bubble leaves the phone, and it goes to Groq with your key. Password fields are ignored.</string>
+    <string name="disclosure_body">Spix uses Android’s accessibility service to know when a keyboard is open in a text field, to put the bubble on the keyboard’s microphone and to type the dictated text in that field.\n\nIt does not save or send what is on the screen. Only the audio you record when you tap the bubble leaves the phone, and it goes to Groq with your key. Password fields are ignored.</string>
     <string name="disclosure_accept">Continue</string>
     <string name="mic_blocked_title">Microphone blocked</string>
     <string name="mic_blocked_body">Android will not ask for the permission again. To dictate, allow the microphone in the app’s settings, under Permissions.</string>

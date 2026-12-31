@@ -169,5 +169,24 @@ class BubbleLayoutTest {
         assertTrue(BubbleLayout.isFullscreenIme(Box(0, 200, 1080, 2340), screen))
         assertFalse(BubbleLayout.isFullscreenIme(Box(0, 200, 700, 2340), screen))
         assertFalse(BubbleLayout.isFullscreenIme(keyboard, screen))
+        assertFalse(BubbleLayout.isFullscreenIme(Box(152, 447, 2856, 1280), Box(152, 152, 2856, 1280))) // tall keys in landscape
+    }
+
+    @Test fun aMicrophoneIsNamedInTheLanguageOfThePhone() {
+        fun has(language: String, description: String) = BubbleLayout.voiceWords(language).any { description.contains(it, ignoreCase = true) }
+        assertTrue(has("en", "Voice input"))
+        assertTrue(has("es", "Entrada de voz"))
+        assertTrue(has("es", "Micrófono"))
+        assertTrue(has("fr", "Saisie vocale"))
+        assertTrue(has("de", "Spracheingabe"))
+        assertTrue(has("nl", "Voice typing"))
+        assertFalse(has("es", "Ajustes"))
+        val kb = Box(0, 1801, 1280, 2855)
+        assertTrue(BubbleLayout.isKey(Box(242, 1801, 355, 1921), kb, 3f))
+        assertTrue(BubbleLayout.isKey(Box(60, 2712, 204, 2855), kb, 3f)) // in the row of the navigation buttons
+        assertFalse(BubbleLayout.isKey(Box(111, 1801, 511, 1921), kb, 3f)) // a suggestion
+        assertTrue(BubbleLayout.isKey(Box(620, 1801, 865, 1921), kb, 3f)) // in landscape
+        assertFalse(BubbleLayout.isKey(Box(1260, 1801, 1280, 1921), kb, 3f)) // cut by the end of a toolbar
+        assertFalse(BubbleLayout.isKey(Box(1300, 1801, 1420, 1921), kb, 3f))
     }
 }

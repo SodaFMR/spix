@@ -4,7 +4,7 @@
     <string name="back_description">Volver</string>
     <string name="cancel">Cancelar</string>
     <string name="a11y_label">Burbuja de dictado de Spix</string>
-    <string name="a11y_description">Muestra una burbuja con un micrófono cuando hay un teclado abierto. Al tocarla graba tu voz, Groq la transcribe con tu clave y Spix escribe el texto en el campo activo. El servicio consulta qué campo de texto tiene el foco y no guarda ni envía el contenido de la pantalla.</string>
+    <string name="a11y_description">Muestra una burbuja con un micrófono cuando hay un teclado abierto. Al tocarla graba tu voz, Groq la transcribe con tu clave y Spix escribe el texto en el campo activo. El servicio consulta qué campo de texto tiene el foco y dónde está el micrófono del teclado, y no guarda ni envía el contenido de la pantalla.</string>
 
     <!-- Main screen -->
     <string name="usage">Toca la burbuja para grabar y tócala otra vez para escribir el texto. El aspa descarta la grabación. Mantén pulsada la burbuja para ocultarla hasta que cierres el teclado.</string>
@@ -62,7 +62,7 @@
     <string name="pending_done">Texto copiado al portapapeles</string>
 
     <string name="disclosure_title">Uso del servicio de accesibilidad</string>
-    <string name="disclosure_body">Spix usa el servicio de accesibilidad de Android para saber cuándo hay un teclado abierto en un campo de texto y para escribir el texto dictado en ese campo.\n\nNo guarda ni envía el contenido de la pantalla. Del móvil sale solo el audio que grabas al tocar la burbuja, que se envía a Groq con tu clave. Los campos de contraseña se ignoran.</string>
+    <string name="disclosure_body">Spix usa el servicio de accesibilidad de Android para saber cuándo hay un teclado abierto en un campo de texto, para poner la burbuja sobre el micrófono del teclado y para escribir el texto dictado en ese campo.\n\nNo guarda ni envía el contenido de la pantalla. Del móvil sale solo el audio que grabas al tocar la burbuja, que se envía a Groq con tu clave. Los campos de contraseña se ignoran.</string>
     <string name="disclosure_accept">Continuar</string>
     <string name="mic_blocked_title">Micrófono bloqueado</string>
     <string name="mic_blocked_body">Android no volverá a pedir el permiso. Para dictar, permite el micrófono en los ajustes de la aplicación, en Permisos.</string>
