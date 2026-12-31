@@ -45,7 +45,7 @@ To record with the strip, choose “Strip of light on the keyboard” under “W
 
 The bubble covers the keyboard's own microphone, at the right end of Gboard's top row. Android does not let an app change what that key opens, so Spix sits on top of it. From Android 14 on, the bubble is drawn on the keyboard's window and slides in and out with it. Hold the bubble to hide it until the keyboard closes.
 
-Gboard shows the letter being pressed, and the other characters of a key that is held, above the key. For the last keys of the first row that is where the bubble is, and nothing can be drawn under Gboard's window. The bubble therefore disappears with the first key and comes back 1.5 seconds after the last one. Meanwhile, a tap at the same place also starts a dictation.
+Gboard shows the letter being pressed, and the other characters of a key that is held, above the key. For the last keys of the first row that is where the bubble is, and nothing can be drawn under Gboard's window. The bubble therefore disappears with the first key, also while recording, and comes back 1.5 seconds after the last one, or later if a key is still held. Meanwhile, a tap at the same place starts or ends a dictation as usual. The hidden cross discards nothing. A tap at its place only brings the buttons back.
 
 To put it somewhere else, choose “Free” under Position in the app's settings and drag it. It can go anywhere on the screen, also over the keys, and its size can be changed. While recording, the cross then appears next to it, or the strip opens from it, towards the side with more room. On a keyboard without a top row, the fixed bubble covers part of a key, so “Free” works better there.
 
@@ -79,7 +79,7 @@ The first time, Android 13 and later deny access to the accessibility service, b
 Play Protect [blocks apps](https://developers.google.com/android/play-protect/warning-dev-guidance) that use the accessibility service when they are downloaded with a browser, a messaging app or a file manager. There are two ways to install Spix:
 
 - **On the phone.** Open Google Play, tap your profile picture, “Play Protect” and the settings icon, and turn off “Scan apps with Play Protect”. Install Spix and turn the scan on again. While it is off, Google does not check the apps you install.
-- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.8.0.apk`. This way is not one of the sources that Play Protect blocks.
+- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.8.1.apk`. This way is not one of the sources that Play Protect blocks.
 
 On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/) also stops the installation. It is in Settings, Security and privacy.
 
@@ -148,6 +148,7 @@ Each version has a tag in Git.
 | [`v0.6.0`](https://github.com/SodaFMR/spix/compare/v0.5.0...v0.6.0) | Bubble fixed on the keyboard's microphone, and steps for the parts of the setup that Android blocks |
 | [`v0.7.0`](https://github.com/SodaFMR/spix/compare/v0.6.0...v0.7.0) | Strip of light in the style of Gboard's voice typing, and a bubble that moves with the keyboard |
 | [`v0.8.0`](https://github.com/SodaFMR/spix/compare/v0.7.0...v0.8.0) | Recording with a single button, light that rises with the voice, and lower CPU use |
+| [`v0.8.1`](https://github.com/SodaFMR/spix/compare/v0.8.0...v0.8.1) | The bubble also makes room for Gboard's key previews while recording, and while a key is held |
 
 All versions share the internal identifier `es.vidaqr.freeflow`, so each one installs as an update of the previous one if it is signed with the same key.
 
