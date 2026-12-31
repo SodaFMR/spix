@@ -11,9 +11,7 @@ object ModelOptions {
     val REFINE_MODELS = listOf(
         "openai/gpt-oss-20b",
         "qwen/qwen3.8-27b",
-        "llama-3.1-8b-instant",
         "openai/gpt-oss-120b",
-        "llama-3.3-70b-versatile",
     )
 
     data class Options(val extra: Map<String, Any>, val stripThinkTags: Boolean)
@@ -28,7 +26,6 @@ object ModelOptions {
                 mapOf("reasoning_effort" to "low", "include_reasoning" to false),
                 stripThinkTags = false,
             )
-            "qwen/qwen3-32b" -> Options(emptyMap(), stripThinkTags = true)
             else -> if (m.startsWith("qwen/qwen3.")) {
                 Options(mapOf("reasoning_effort" to "none", "include_reasoning" to false), stripThinkTags = true)
             } else {

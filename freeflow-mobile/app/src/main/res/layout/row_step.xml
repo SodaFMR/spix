@@ -2,18 +2,23 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="14dp"
     android:gravity="center_vertical"
-    android:minHeight="48dp"
-    android:orientation="horizontal">
+    android:minHeight="76dp"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="14dp">
 
     <TextView
         android:id="@+id/stepIcon"
-        android:layout_width="20dp"
-        android:layout_height="wrap_content"
-        android:fontFamily="@font/semibold"
-        android:gravity="start"
+        android:layout_width="@dimen/chip"
+        android:layout_height="@dimen/chip"
+        android:background="@drawable/chip_tonal"
+        android:gravity="center"
         android:importantForAccessibility="no"
+        android:textAppearance="@style/Type.Strong"
+        android:textColor="@color/on_tonal"
         android:textSize="15sp" />
 
     <LinearLayout
@@ -26,19 +31,12 @@
 
         <TextView
             android:id="@+id/stepLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/semibold"
-            android:textColor="@color/text"
-            android:textSize="15sp" />
+            style="@style/CellTitle" />
 
         <TextView
             android:id="@+id/stepHint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:textColor="@color/text2"
-            android:textSize="12.5sp" />
+            style="@style/Caption"
+            android:layout_marginTop="2dp" />
     </LinearLayout>
 
     <Button

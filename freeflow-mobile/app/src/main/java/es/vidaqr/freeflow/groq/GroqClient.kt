@@ -26,15 +26,18 @@ class GroqException(
 class GroqClient(private val apiKey: String) {
 
     /** GET /models. Doubles as API-key validation. */
-    fun listModels(): List<String> {
+    fun listModels(): List<String> = exclusive {
         val conn = open("models", "GET", timeoutMs = 10_000, keepAlive = false)
         val body = execute(conn)
         val data = JSONObject(body).optJSONArray("data") ?: JSONArray()
-        return (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("id")?.ifEmpty { null } }.sorted()
+        (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("id")?.ifEmpty { null } }.sorted()
     }
 
     /** POST /audio/transcriptions with the file streamed (not buffered) into the request body. */
-    fun transcribe(audio: File, model: String, language: String, prompt: String, keepAlive: Boolean): String {
+    fun transcribe(audio: File, model: String, language: String, prompt: String, keepAlive: Boolean): String =
+        exclusive { upload(audio, model, language, prompt, keepAlive) }
+
+    private fun upload(audio: File, model: String, language: String, prompt: String, keepAlive: Boolean): String {
         val boundary = "ff-" + UUID.randomUUID().toString()
         val head = StringBuilder()
         fun field(name: String, value: String) {
@@ -49,11 +52,11 @@ class GroqClient(private val apiKey: String) {
         if (prompt.isNotBlank()) field("prompt", prompt)
         head.append("--").append(boundary).append("\r\n")
             .append("Content-Disposition: form-data; name=\"file\"; filename=\"").append(audio.name).append("\"\r\n")
-            .append("Content-Type: ").append(contentType(audio.name)).append("\r\n\r\n")
+            .append("Content-Type: audio/mp4\r\n\r\n")
         val headBytes = head.toString().toByteArray(Charsets.UTF_8)
         val tailBytes = "\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8)
 
-        val conn = open("audio/transcriptions", "POST", timeoutMs = 30_000, keepAlive = keepAlive)
+        val conn = open("audio/transcriptions", "POST", timeoutMs = 20_000, keepAlive = keepAlive)
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         conn.setFixedLengthStreamingMode(headBytes.size + audio.length() + tailBytes.size)
@@ -66,7 +69,10 @@ class GroqClient(private val apiKey: String) {
     }
 
     /** POST /chat/completions, returns choices[0].message.content. Always the last request of a dictation. */
-    fun chat(model: String, system: String, user: String, extra: Map<String, Any>, timeoutMs: Int = 20_000): String {
+    fun chat(model: String, system: String, user: String, extra: Map<String, Any>, timeoutMs: Int = 8_000): String =
+        exclusive { complete(model, system, user, extra, timeoutMs) }
+
+    private fun complete(model: String, system: String, user: String, extra: Map<String, Any>, timeoutMs: Int): String {
         val payload = JSONObject()
             .put("model", model)
             .put("temperature", 0)
@@ -96,23 +102,18 @@ class GroqClient(private val apiKey: String) {
      * transcription that is about to be followed by a cleanup request keeps the TLS session for reuse.
      */
     private fun open(path: String, method: String, timeoutMs: Int, keepAlive: Boolean): HttpURLConnection {
-        val conn = URL("$BASE_URL/$path").openConnection() as HttpURLConnection
-        conn.requestMethod = method
-        conn.connectTimeout = 10_000
-        conn.readTimeout = timeoutMs
-        conn.useCaches = false
+        val conn = connect(path, method, timeoutMs, keepAlive)
         conn.setRequestProperty("Authorization", "Bearer $apiKey")
         conn.setRequestProperty("Accept", "application/json")
-        if (!keepAlive) conn.setRequestProperty("Connection", "close")
         return conn
     }
 
     private fun execute(conn: HttpURLConnection): String {
         val status = conn.responseCode
         if (status in 200..299) return conn.inputStream.use { readCapped(it) }
-        val errBody = conn.errorStream?.use { readCapped(it) }.orEmpty()
+        conn.errorStream?.use { readCapped(it) } // read to the end so the connection can be reused
         val retry = if (status == 429) rateLimitSeconds(conn) else null
-        throw GroqException(status, friendlyMessage(status, errBody), retry)
+        throw GroqException(status, friendlyMessage(status), retry)
     }
 
     private fun readCapped(input: InputStream): String {
@@ -134,33 +135,84 @@ class GroqClient(private val apiKey: String) {
         }
         return GroqDuration.parseSeconds(conn.getHeaderField("retry-after"))
             ?: GroqDuration.parseSeconds(conn.getHeaderField("x-ratelimit-reset-tokens"))
-            ?: DEFAULT_COOLDOWN_SEC
+            ?: Cooldowns.DEFAULT_SEC
     }
 
     companion object {
         const val BASE_URL = "https://api.groq.com/openai/v1"
-        const val DEFAULT_COOLDOWN_SEC = 10.0
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
-        fun contentType(name: String): String = when (name.substringAfterLast('.').lowercase()) {
-            "wav" -> "audio/wav"
-            "ogg", "opus" -> "audio/ogg"
-            "mp3" -> "audio/mpeg"
-            "webm" -> "audio/webm"
-            else -> "audio/mp4"
+        /** True when the last request asked to keep its socket, so an idle one may be waiting in the pool. */
+        @Volatile private var socketLeftOpen = false
+
+        /** A recording is running and nothing has been sent for it yet. */
+        @Volatile private var warmUpWanted = false
+
+        /**
+         * One request at a time, pings included: the pool then holds one socket at most and [socketLeftOpen]
+         * describes it. Two at once (a take cancelled while its warm-up was still connecting) left a second socket
+         * open that nothing closed.
+         */
+        private val oneAtATime = Any()
+
+        private inline fun <T> exclusive(block: () -> T): T = synchronized(oneAtATime) {
+            warmUpWanted = false
+            try {
+                block()
+            } catch (e: GroqException) {
+                throw e // an HTTP error: the socket is still good
+            } catch (e: IOException) {
+                socketLeftOpen = false // a broken socket is not pooled: nothing to close afterwards
+                throw e
+            }
         }
 
-        fun friendlyMessage(status: Int, body: String): String {
-            val apiMsg = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull()
-            return when (status) {
-                401 -> "Clave de Groq inválida. Revisa la conexión en Ajustes."
-                403 -> "La clave de Groq no tiene permiso para este modelo."
-                404 -> "Modelo no disponible en Groq. Elige otro en Ajustes."
-                413 -> "Audio demasiado largo para Groq. Prueba una grabación más corta."
-                429 -> "Límite gratuito de Groq alcanzado. Espera un momento."
-                in 500..599 -> "Groq no responde ahora mismo (HTTP $status). Inténtalo de nuevo."
-                else -> "Error de Groq (HTTP $status)" + (apiMsg?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
-            }
+        private fun connect(path: String, method: String, timeoutMs: Int, keepAlive: Boolean): HttpURLConnection {
+            val conn = URL("$BASE_URL/$path").openConnection() as HttpURLConnection
+            conn.requestMethod = method
+            conn.connectTimeout = 6_000
+            conn.readTimeout = timeoutMs
+            conn.useCaches = false
+            if (!keepAlive) conn.setRequestProperty("Connection", "close")
+            socketLeftOpen = keepAlive
+            return conn
+        }
+
+        /**
+         * Opens the TLS session while the user is still speaking, so the upload starts without the handshake. Sends
+         * no key and ignores the answer. Returns at once; failures don't matter, the upload opens its own connection.
+         */
+        fun warmUp() {
+            warmUpWanted = true
+            inBackground { if (warmUpWanted) ping(keepAlive = true) }
+        }
+
+        /**
+         * Closes a socket nobody will reuse; left alone it would wake the radio when it expires, five minutes later.
+         * Returns at once. A warm-up that has not started yet is dropped; one in flight is waited for and then closed.
+         */
+        fun closeIdle() {
+            warmUpWanted = false
+            inBackground { if (socketLeftOpen) ping(keepAlive = false) }
+        }
+
+        private fun inBackground(block: () -> Unit) =
+            Thread({ synchronized(oneAtATime) { block() } }, "freeflow-net").start()
+
+        private fun ping(keepAlive: Boolean) {
+            runCatching { connect("models", "HEAD", timeoutMs = 5_000, keepAlive).responseCode }
+                .onFailure { socketLeftOpen = false }
+        }
+
+        /** Short enough for the bubble's notice: two lines hold about 60 characters. */
+        fun friendlyMessage(status: Int): String = when (status) {
+            401 -> "Groq rechaza la clave"
+            403 -> "La clave no tiene permiso para este modelo"
+            404 -> "Groq ya no ofrece el modelo elegido"
+            413 -> "El audio es demasiado largo para Groq"
+            429 -> "Límite de peticiones de Groq alcanzado"
+            in 500..599 -> "Groq no responde (HTTP $status)"
+            else -> "Error de Groq (HTTP $status)"
         }
     }
 }

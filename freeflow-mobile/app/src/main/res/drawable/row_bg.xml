@@ -6,4 +6,15 @@
             <corners android:radius="@dimen/radius_control" />
         </shape>
     </item>
+    <!-- The chosen option of a dropdown (the list marks it as activated). -->
+    <item>
+        <selector>
+            <item android:state_activated="true">
+                <shape>
+                    <solid android:color="@color/tonal" />
+                    <corners android:radius="@dimen/radius_control" />
+                </shape>
+            </item>
+        </selector>
+    </item>
 </ripple>

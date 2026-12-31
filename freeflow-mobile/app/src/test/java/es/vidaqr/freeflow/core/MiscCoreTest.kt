@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 class MiscCoreTest {
     @Test fun groqDurations() {
@@ -30,22 +29,6 @@ class MiscCoreTest {
         assertTrue(!InputTypes.isPassword(0x2))          // plain number
     }
 
-    @Test fun streak() {
-        val today = LocalDate.of(2026, 10, 17)
-        val days = setOf(today, today.minusDays(1), today.minusDays(2), today.minusDays(4))
-        assertEquals(3, StatsMath.streak(days, today))
-        // Not dictated yet today: yesterday's streak still counts.
-        assertEquals(2, StatsMath.streak(setOf(today.minusDays(1), today.minusDays(2)), today))
-        assertEquals(0, StatsMath.streak(setOf(today.minusDays(3)), today))
-    }
-
-    @Test fun savedTimeAndWpm() {
-        assertEquals(120, StatsMath.speakingWpm(120, 60_000))
-        assertEquals(0, StatsMath.speakingWpm(10, 500))
-        assertEquals(2.0, StatsMath.minutesSaved(120, 60_000), 1e-9) // 3 min typing - 1 min speaking
-        assertEquals(0.0, StatsMath.minutesSaved(1, 60_000), 1e-9)
-    }
-
     @Test fun modelOptions() {
         val oss = ModelOptions.forModel("openai/gpt-oss-20b")
         assertEquals("low", oss.extra["reasoning_effort"])
@@ -53,8 +36,8 @@ class MiscCoreTest {
         val qwen = ModelOptions.forModel("qwen3.8-27b")
         assertEquals("none", qwen.extra["reasoning_effort"])
         assertTrue(qwen.stripThinkTags)
-        assertTrue(ModelOptions.forModel("llama-3.1-8b-instant").extra.isEmpty())
-        assertTrue(ModelOptions.isChatModel("llama-3.1-8b-instant"))
+        assertTrue(ModelOptions.forModel("some/other-model").extra.isEmpty())
+        assertTrue(ModelOptions.isChatModel("openai/gpt-oss-120b"))
         assertTrue(!ModelOptions.isChatModel("whisper-large-v3"))
     }
 

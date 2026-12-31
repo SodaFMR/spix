@@ -1,0 +1,5 @@
+# Los APK se publican en las versiones de GitHub
+*.apk
+
+# Capturas sueltas de trabajo. Las de la portada están en docs/
+/capturas/

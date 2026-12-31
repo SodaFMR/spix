@@ -88,7 +88,8 @@ class Recorder(private val context: Context) {
             f?.delete()
             return null
         }
-        return Take(f, duration, peak)
+        val done = File(f.parentFile, PendingTake.finishedName(duration))
+        return Take(if (f.renameTo(done)) done else f, duration, peak)
     }
 
     fun cancel() {
@@ -102,18 +103,4 @@ class Recorder(private val context: Context) {
 
     private fun create(): MediaRecorder =
         if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
-
-    companion object {
-        /**
-         * Leftovers from a crash mid-dictation are deleted on service start. Dashboard retries use another prefix
-         * and are only purged once clearly abandoned, so a service restart can't delete one mid-upload.
-         */
-        fun purgeStale(context: Context) {
-            val now = System.currentTimeMillis()
-            context.cacheDir.listFiles { f ->
-                f.name.startsWith("dictation-") ||
-                    (f.name.startsWith(PendingTake.RETRY_PREFIX) && now - f.lastModified() > 10 * 60_000)
-            }?.forEach { it.delete() }
-        }
-    }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The active quick-settings chip: filled with the theme's primary. One per screen. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/accent" />
+    <corners android:radius="@dimen/radius_chip" />
+    <size android:width="@dimen/chip" android:height="@dimen/chip" />
+</shape>

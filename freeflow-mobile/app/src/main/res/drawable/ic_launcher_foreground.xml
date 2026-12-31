@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The bubble itself: a 46dp quick-settings chip with the microphone, centred in the 108dp canvas. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M54,33a8,8 0,0 1,8 8v13a8,8 0,0 1,-16 0v-13a8,8 0,0 1,8 -8z" />
-    <path android:pathData="M40.5,53a13.5,13.5 0,0 0,27 0M54,66.5v8" android:strokeColor="#FFFFFFFF"
-        android:strokeLineCap="round" android:strokeWidth="3.6" />
+    <path android:fillColor="@color/icon_chip"
+        android:pathData="M44,31h20a13,13 0,0 1,13 13v20a13,13 0,0 1,-13 13h-20a13,13 0,0 1,-13 -13v-20a13,13 0,0 1,13 -13z" />
+    <path android:fillColor="@color/icon_glyph"
+        android:pathData="M54,42a3.5,3.5 0,0 1,3.5 3.5v6a3.5,3.5 0,0 1,-7 0v-6a3.5,3.5 0,0 1,3.5 -3.5z" />
+    <path android:pathData="M46.2,52.5a7.8,7.8 0,0 0,15.6 0M54,60.3v3.9" android:strokeColor="@color/icon_glyph"
+        android:strokeLineCap="round" android:strokeWidth="3.4" />
 </vector>

@@ -12,20 +12,17 @@ object TranscriptText {
         "thanks for watching", "please subscribe", "like and subscribe", "subtitles by",
         "subtitles by the amara.org community", "you",
         // Spanish equivalents seen on silent audio.
-        "gracias", "muchas gracias", "gracias por ver", "gracias por ver el video", "suscríbete",
+        "gracias", "muchas gracias", "gracias por ver", "gracias por ver el video", "gracias por ver el vídeo",
+        "suscríbete", "subtitulado por la comunidad de amara.org",
         "subtítulos realizados por la comunidad de amara.org", "subtítulos por la comunidad de amara.org",
     )
     private const val NO_SPEECH_THRESHOLD = 0.1
 
-    /** Parses a Groq/OpenAI transcription response (verbose_json, json or plain text). */
+    /** Parses a Groq transcription response (verbose_json). Anything else throws: a web page must never be typed. */
     fun parseTranscription(body: String): String {
-        val trimmed = body.trim()
-        if (trimmed.startsWith("{")) {
-            val json = JSONObject(trimmed)
-            val text = json.optString("text", "")
-            return if (isHallucination(text, json)) "" else text.trim()
-        }
-        return trimmed.lines().joinToString(" ").trim()
+        val json = JSONObject(body)
+        val text = json.optString("text", "")
+        return if (isHallucination(text, json)) "" else text.trim()
     }
 
     private fun isHallucination(text: String, json: JSONObject): Boolean {
@@ -92,7 +89,9 @@ object TranscriptText {
         if (rawMarkers.isEmpty()) return false
         val preserved = rawMarkers intersect cleanedTokens
         val overlapRatio = (rawTokens intersect cleanedTokens).size.toDouble() / rawTokens.size
-        val newPreamble = ASSISTANT_PREAMBLE.containsMatchIn(cleaned) && !ASSISTANT_PREAMBLE.containsMatchIn(raw)
+        // "eh, claro que te mando un mensaje" loses its filler and then starts with "Claro": the speaker said it.
+        val preamble = ASSISTANT_PREAMBLE.find(cleaned)?.groupValues?.get(1)
+        val newPreamble = preamble != null && !raw.contains(preamble, ignoreCase = true)
         return newPreamble || (preserved.isEmpty() && overlapRatio < 0.35)
     }
 

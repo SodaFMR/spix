@@ -52,6 +52,27 @@ class TextMergeTest {
         assertEquals(" X ", r.text.substring(r.start, r.cursor))
     }
 
+    @Test fun lowerCaseAfterCommaSemicolonOrColon() {
+        assertEquals("Hola, te mando el presupuesto.", TextMerge.insert("Hola,", 5, 5, "Te mando el presupuesto.").text)
+        assertEquals("Hola, te mando", TextMerge.insert("Hola, ", 6, 6, "Te mando").text)
+        assertEquals("Vale; él viene", TextMerge.insert("Vale; ", 6, 6, "Él viene").text)
+        assertEquals("mañana no", TextMerge.fit("Mañana no", "Nota: ", ""))
+    }
+
+    @Test fun capitalStaysWhereASentenceStarts() {
+        assertEquals("Te mando", TextMerge.fit("Te mando", "", ""))
+        assertEquals(" Te mando", TextMerge.fit("Te mando", "Hecho.", ""))
+        assertEquals("Te mando", TextMerge.fit("Te mando", "Hola, Juan:\n", ""))
+        assertEquals(" Juan", TextMerge.fit("Juan", "Hola", ""))
+    }
+
+    @Test fun capitalStaysInAcronymsAndEnglishI() {
+        assertEquals("I think so", TextMerge.fit("I think so", "Bueno, ", ""))
+        assertEquals("API nueva", TextMerge.fit("API nueva", "Bueno, ", ""))
+        assertEquals("McDonald abre", TextMerge.fit("McDonald abre", "Bueno, ", ""))
+        assertEquals("¿Vienes?", TextMerge.fit("¿Vienes?", "Oye, ", ""))
+    }
+
     @Test fun blankDictationIsNoop() {
         val r = TextMerge.insert("abc", 1, 1, "   ")
         assertEquals("abc", r.text)

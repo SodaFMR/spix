@@ -13,11 +13,9 @@ import android.view.WindowInsets
 import android.widget.Toast
 import es.vidaqr.freeflow.R
 import es.vidaqr.freeflow.service.FlowAccessibilityService
-import java.util.Locale
 
 /**
- * Edge-to-edge (enforced on targetSdk 35+): the fixed [header] is padded by the status bar, so its colour runs
- * behind the clock; the root takes the sides, the navigation bar and the keyboard.
+ * Edge-to-edge (enforced on targetSdk 35+): the fixed [header] is padded by the status bar; the root takes the sides, the navigation bar and the keyboard.
  */
 fun Activity.applySystemInsets(root: View, header: View) {
     val headerTop = header.paddingTop
@@ -54,18 +52,6 @@ fun isAccessibilityServiceEnabled(context: Context): Boolean {
     return splitter.any { ComponentName.unflattenFromString(it) == me }
 }
 
-fun formatCount(n: Long): String = when {
-    n >= 1_000_000 -> String.format(Locale.getDefault(), "%.1fM", n / 1_000_000.0)
-    n >= 10_000 -> String.format(Locale.getDefault(), "%.1fk", n / 1000.0)
-    else -> "%,d".format(n).replace(',', '.')
-}
-
-fun formatMinutes(min: Double): String = when {
-    min < 1 -> "${(min * 60).toInt()} s"
-    min < 60 -> "${min.toInt()} min"
-    else -> String.format(Locale.getDefault(), "%.1f h", min / 60)
-}
-
 /**
  * Prominent disclosure before sending the user to the accessibility settings (Play policy and plain honesty:
  * say what the service can see before asking for it).
@@ -76,7 +62,7 @@ fun Activity.showAccessibilityDisclosure() {
         .setMessage(R.string.disclosure_body)
         .setPositiveButton(R.string.disclosure_accept) { _, _ ->
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, "Busca «${getString(R.string.a11y_label)}» y actívala", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "En la lista, activa «${getString(R.string.a11y_label)}»", Toast.LENGTH_LONG).show()
         }
         .setNegativeButton(R.string.cancel, null)
         .show()

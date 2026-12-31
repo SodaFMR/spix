@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * The single most recent dictation that could not be processed (no network, Groq error, screen turned off).
- * Kept so it can be retried from the dashboard instead of being lost. Expires after [MAX_AGE_MS].
+ * Kept so it can be retried from the app instead of being lost. Expires after [MAX_AGE_MS].
  */
 class PendingTake(context: Context) {
     private val app = context.applicationContext
@@ -34,10 +34,21 @@ class PendingTake(context: Context) {
         Info(file, prefs.getLong("ms", 0), at, prefs.getString("why", null).orEmpty())
     }
 
+    /**
+     * Called when the service starts. Takes that were already finished when the process died (upload or retry in
+     * flight) hold words the user spoke: the newest one becomes the pending take. Unfinished recordings are unusable.
+     */
+    fun rescueLeftovers() = synchronized(LOCK) {
+        val files = app.cacheDir.listFiles()?.filter { it.name.endsWith(".m4a") }.orEmpty()
+        val newest = files.filter { durationOf(it) != null }.maxByOrNull { it.lastModified() }
+        if (newest != null) save(newest, durationOf(newest)!!, "La aplicación se cerró antes de terminar")
+        files.forEach { it.delete() }
+    }
+
     /** Moves the pending audio to a private working copy so a new failure can't clobber it mid-retry. */
     fun take(): Info? = synchronized(LOCK) {
         val info = get() ?: return null
-        val work = File(app.cacheDir, "$RETRY_PREFIX${System.currentTimeMillis()}.m4a")
+        val work = File(app.cacheDir, finishedName(info.durationMs))
         @SuppressLint("ApplySharedPref") // metadata must be gone before the file moves, or a crash resurrects it
         prefs.edit().clear().commit()
         if (!file.renameTo(work)) return null
@@ -51,8 +62,12 @@ class PendingTake(context: Context) {
 
     companion object {
         const val MAX_AGE_MS = 24L * 60 * 60 * 1000
-        /** Distinct from the recorder's "dictation-" prefix so a service restart can't purge a retry mid-upload. */
-        const val RETRY_PREFIX = "retry-"
         private val LOCK = Any()
+        private val FINISHED = Regex("take-(\\d+)-\\d+\\.m4a")
+
+        /** Cache name of a complete recording. The duration travels in the name so it survives a process death. */
+        fun finishedName(durationMs: Long) = "take-$durationMs-${System.currentTimeMillis()}.m4a"
+
+        private fun durationOf(f: File): Long? = FINISHED.matchEntire(f.name)?.groupValues?.get(1)?.toLongOrNull()
     }
 }

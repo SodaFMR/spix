@@ -3,6 +3,7 @@ package es.vidaqr.freeflow.data
 import android.content.Context
 import android.content.SharedPreferences
 import es.vidaqr.freeflow.core.ModelOptions
+import java.util.Locale
 
 /** Thin typed wrapper over SharedPreferences. Reads are cheap (in-memory map after first load). */
 class Settings(context: Context) {
@@ -12,9 +13,9 @@ class Settings(context: Context) {
         get() = prefs.getString("stt_model", null) ?: ModelOptions.STT_DEFAULT
         set(v) = prefs.edit().putString("stt_model", v).apply()
 
-    /** ISO-639-1 code, or "" for auto-detect. */
+    /** ISO-639-1 code, or "" for auto-detect. Starts as the phone's language: Whisper is faster and more exact with it. */
     var language: String
-        get() = prefs.getString("language", null) ?: ""
+        get() = prefs.getString("language", null) ?: Locale.getDefault().language.takeIf { it in LANGUAGES }.orEmpty()
         set(v) = prefs.edit().putString("language", v).apply()
 
     var refineEnabled: Boolean
@@ -62,14 +63,14 @@ class Settings(context: Context) {
 
     /** Gap between the top of the keyboard and the bubble's ring, in dp (default clears chat compose bars). */
     var bubbleLiftDp: Int
-        get() = prefs.getInt("bubble_lift_dp", 52)
+        get() = prefs.getInt("bubble_lift_dp", 60)
         set(v) = prefs.edit().putInt("bubble_lift_dp", v).apply()
 
     var haptics: Boolean
         get() = prefs.getBoolean("haptics", true)
         set(v) = prefs.edit().putBoolean("haptics", v).apply()
 
-    /** Use clipboard + paste instead of ACTION_SET_TEXT (for apps where direct insertion misbehaves). */
+    /** Use clipboard + paste before typing through the keyboard's connection (for apps where typing misbehaves). */
     var preferPaste: Boolean
         get() = prefs.getBoolean("prefer_paste", false)
         set(v) = prefs.edit().putBoolean("prefer_paste", v).apply()

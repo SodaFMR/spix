@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/card" />
-    <corners android:topLeftRadius="@dimen/radius_inner" android:topRightRadius="@dimen/radius_inner" android:bottomLeftRadius="@dimen/radius_card" android:bottomRightRadius="@dimen/radius_card" />
-</shape>
+<!-- Cell of a group. A ripple without a mask is clipped to the cell's own shape, so a clickable cell needs no foreground. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple">
+    <item>
+        <shape>
+        <solid android:color="@color/card" />
+        <corners android:topLeftRadius="@dimen/radius_inner" android:topRightRadius="@dimen/radius_inner" android:bottomLeftRadius="@dimen/radius_card" android:bottomRightRadius="@dimen/radius_card" />
+        </shape>
+    </item>
+</ripple>

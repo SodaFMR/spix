@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Base.AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">@font/regular</item>
+    <style name="Base.AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <!-- Device font. These public framework styles read the phone's own config_bodyFontFamily;
+             TextView, EditText and Switch take their typeface from these three attributes. -->
+        <item name="android:textAppearance">@android:style/TextAppearance.DeviceDefault</item>
+        <item name="android:textAppearanceSmall">@android:style/TextAppearance.DeviceDefault.Small</item>
+        <item name="android:textAppearanceMediumInverse">@android:style/TextAppearance.DeviceDefault</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorPrimary">@color/bg</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:colorBackgroundFloating">@color/card</item>
         <item name="android:colorControlActivated">@color/accent</item>
         <item name="android:colorControlNormal">@color/text2</item>
         <item name="android:colorControlHighlight">@color/ripple</item>
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/text2</item>
-        <item name="android:textColorHint">@color/text3</item>
+        <item name="android:textColorHint">@color/text2</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/light_status_bar</item>
@@ -19,23 +25,15 @@
 
     <style name="AppTheme" parent="Base.AppTheme" />
 
-    <style name="Base.AppDialog" parent="android:Theme.Material.Light.Dialog.Alert">
-        <item name="android:fontFamily">@font/regular</item>
-        <item name="android:windowBackground">@drawable/dialog_bg</item>
+    <!-- The phone's own alert dialog (28dp corners, its fonts and button style), on the app's card colour. -->
+    <style name="Base.AppDialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
         <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorBackgroundFloating">@color/card</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/text2</item>
-        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
     </style>
 
     <style name="AppDialog" parent="Base.AppDialog" />
-
-    <style name="DialogButton" parent="android:Widget.Material.Button.Borderless.Colored">
-        <item name="android:textAllCaps">false</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:fontFamily">@font/semibold</item>
-        <item name="android:textColor">@color/accent</item>
-    </style>
 
     <style name="AppTheme.Translucent">
         <item name="android:windowIsTranslucent">true</item>
@@ -45,27 +43,48 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- ===== Layout building blocks ===== -->
+    <!-- ===== Type: 28 / 16 / 15 / 14 / 13sp, two families from the device ===== -->
 
-    <!-- Headings for TalkBack navigation; the attribute only exists on API 28+ (values-v28). -->
     <style name="A11yHeading" />
+
+    <!-- Headline family, medium weight (Google Sans on a Pixel). -->
+    <style name="Type.Title" parent="@android:style/TextAppearance.DeviceDefault.Widget.ActionBar.Title" />
+    <!-- Body family, medium weight. -->
+    <style name="Type.Strong" parent="@android:style/TextAppearance.DeviceDefault.Medium" />
 
     <style name="H1" parent="A11yHeading">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/Type.Title</item>
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">28sp</item>
-        <item name="android:fontFamily">@font/semibold</item>
-        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 
     <style name="CardTitle" parent="A11yHeading">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/Type.Strong</item>
         <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">18sp</item>
-        <item name="android:fontFamily">@font/semibold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="SectionTitle" parent="A11yHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:textAppearance">@style/Type.Strong</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="CellTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
     </style>
 
     <style name="Body">
@@ -73,71 +92,37 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/text2</item>
         <item name="android:textSize">14sp</item>
-        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
         <item name="android:layout_marginTop">4dp</item>
     </style>
 
     <style name="Caption" parent="Body">
-        <item name="android:textSize">12.5sp</item>
+        <item name="android:textSize">13sp</item>
     </style>
 
-    <style name="Field">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">12dp</item>
-        <item name="android:minHeight">52dp</item>
-        <item name="android:background">@drawable/field</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
-        <item name="android:paddingTop">14dp</item>
-        <item name="android:paddingBottom">14dp</item>
-        <item name="android:textColor">@color/text</item>
-        <item name="android:textColorHint">@color/text2</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:fontFamily">@font/regular</item>
-    </style>
+    <!-- ===== Controls ===== -->
 
-    <style name="Toggle">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">32dp</item>
-        <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:fontFamily">@font/regular</item>
-        <item name="android:thumb">@drawable/switch_thumb</item>
-        <item name="android:track">@drawable/switch_track</item>
-        <item name="android:switchMinWidth">50dp</item>
-        <item name="android:switchPadding">16dp</item>
-        <item name="android:background">@null</item>
-    </style>
-
-    <style name="ToggleHint" parent="Caption">
-        <item name="android:layout_marginTop">0dp</item>
-        <item name="android:layout_marginEnd">66dp</item>
-    </style>
-
-    <style name="BtnBase" parent="android:Widget.Material.Button">
+    <style name="BtnBase" parent="@android:style/Widget.DeviceDefault.Button">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">48dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">15sp</item>
-        <item name="android:fontFamily">@font/semibold</item>
         <item name="android:stateListAnimator">@null</item>
         <item name="android:elevation">0dp</item>
     </style>
 
     <style name="BtnFilled" parent="BtnBase">
         <item name="android:background">@drawable/btn_filled</item>
-        <item name="android:textColor">@color/on_btn</item>
+        <item name="android:textColor">@color/btn_label</item>
     </style>
 
     <style name="BtnTonal" parent="BtnBase">
         <item name="android:background">@drawable/btn_tonal</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">@color/on_tonal</item>
     </style>
 
     <style name="Btn" parent="BtnBase">
@@ -151,54 +136,69 @@
         <item name="android:textColor">@color/warn</item>
     </style>
 
+    <!-- 48dp rounded square, same language as the 40dp chips. -->
     <style name="IconBtn">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
         <item name="android:background">@drawable/btn_icon</item>
-        <item name="android:padding">14dp</item>
+        <item name="android:padding">12dp</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:tint">@color/text</item>
     </style>
 
-    <!-- Fixed top bar: gets the status-bar inset, so content never scrolls under the clock. -->
+    <style name="Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:background">@drawable/field</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textColorHint">@color/text2</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Toggle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:thumb">@drawable/switch_thumb</item>
+        <item name="android:track">@drawable/switch_track</item>
+        <item name="android:switchMinWidth">52dp</item>
+        <item name="android:switchPadding">16dp</item>
+        <item name="android:background">@null</item>
+    </style>
+
+    <!-- ===== Groups and cells ===== -->
+
+    <style name="ToggleHint" parent="Caption">
+        <item name="android:layout_marginTop">0dp</item>
+        <item name="android:layout_marginEnd">66dp</item>
+    </style>
+
     <style name="Header">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:background">@color/header</item>
+        <item name="android:background">@color/bg</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:minHeight">72dp</item>
         <item name="android:orientation">horizontal</item>
-        <item name="android:paddingStart">@dimen/header_side</item>
-        <item name="android:paddingEnd">@dimen/header_side</item>
+        <item name="android:paddingStart">@dimen/screen_side</item>
+        <item name="android:paddingEnd">@dimen/screen_side</item>
         <item name="android:paddingTop">4dp</item>
         <item name="android:paddingBottom">12dp</item>
-    </style>
-
-    <style name="Meta">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/text2</item>
-        <item name="android:textSize">13sp</item>
-    </style>
-
-    <style name="SectionTitle" parent="A11yHeading">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">28dp</item>
-        <item name="android:layout_marginBottom">10dp</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">18sp</item>
-        <item name="android:fontFamily">@font/semibold</item>
-        <item name="android:letterSpacing">-0.01</item>
     </style>
 
     <style name="CellTop">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingTop">14dp</item>
         <item name="android:paddingBottom">14dp</item>
         <item name="android:background">@drawable/cell_top</item>
@@ -208,8 +208,8 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingTop">14dp</item>
         <item name="android:paddingBottom">14dp</item>
         <item name="android:background">@drawable/cell_mid</item>
@@ -220,8 +220,8 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingTop">14dp</item>
         <item name="android:paddingBottom">14dp</item>
         <item name="android:background">@drawable/cell_bottom</item>
@@ -232,8 +232,8 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingTop">14dp</item>
         <item name="android:paddingBottom">14dp</item>
         <item name="android:background">@drawable/cell_single</item>
@@ -243,19 +243,12 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingTop">14dp</item>
         <item name="android:paddingBottom">14dp</item>
         <item name="android:background">@drawable/cell_single</item>
         <item name="android:layout_marginTop">12dp</item>
-    </style>
-
-    <style name="CellTitle">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">16sp</item>
     </style>
 
     <style name="CellLabel">
@@ -263,7 +256,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">16sp</item>
-        <item name="android:layout_marginStart">18dp</item>
+        <item name="android:layout_marginStart">16dp</item>
         <item name="android:layout_marginTop">13dp</item>
         <item name="android:layout_marginEnd">48dp</item>
         <item name="android:maxLines">1</item>
@@ -281,18 +274,19 @@
         <item name="android:dropDownVerticalOffset">4dp</item>
     </style>
 
+    <!-- 48dp tall for the finger, 37dp of them visible: it reaches 11dp up over its label and down over the cell's padding. -->
     <style name="InlineField">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@null</item>
-        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingTop">15dp</item>
         <item name="android:paddingBottom">14dp</item>
+        <item name="android:layout_marginTop">-11dp</item>
         <item name="android:layout_marginBottom">-14dp</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:textColor">@color/text</item>
-        <item name="android:textColorHint">@color/text3</item>
+        <item name="android:textColorHint">@color/text2</item>
         <item name="android:textSize">14sp</item>
-        <item name="android:fontFamily">@font/regular</item>
     </style>
 
     <style name="GroupNote">
@@ -304,23 +298,5 @@
         <item name="android:textColor">@color/text2</item>
         <item name="android:textSize">13sp</item>
         <item name="android:lineSpacingMultiplier">1.2</item>
-    </style>
-
-    <style name="TileValue">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">24sp</item>
-        <item name="android:fontFamily">@font/semibold</item>
-        <item name="android:letterSpacing">-0.02</item>
-        <item name="android:maxLines">1</item>
-    </style>
-
-    <style name="TileLabel">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/text2</item>
-        <item name="android:textSize">13sp</item>
-        <item name="android:maxLines">2</item>
     </style>
 </resources>

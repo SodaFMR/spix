@@ -5,6 +5,9 @@ package es.vidaqr.freeflow.groq
  * is skipped until its reset, so we don't burn battery and quota on requests that are bound to fail.
  */
 object Cooldowns {
+    /** Used when a 429 carries no usable reset header. */
+    const val DEFAULT_SEC = 10.0
+
     private val until = HashMap<String, Long>()
 
     /** Monotonic milliseconds; swappable in tests. */

@@ -5,25 +5,23 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.view.View
-import android.view.animation.DecelerateInterpolator
 import es.vidaqr.freeflow.R
+import kotlin.math.hypot
 
 /**
- * The floating mic: a flat coloured circle with a white glyph and a hairline rim that keeps it visible on any
- * background. Drawn with a handful of Canvas calls, no bitmaps or layouts.
+ * The floating mic, in the language of the phone's quick settings: a rounded square filled with the theme colour
+ * is ready, a dark one with a coloured rim can't start a dictation now, and a red disc is recording. Fill and rim
+ * have opposite luminance, so one of the two stands out on any app. Solid paints only, no bitmaps or shaders.
  *
  * Redraw budget: idle = nothing. Recording = at most one redraw per mic level poll (10 Hz). Busy = spinner at
  * ~12 fps with postDelayed (not every vsync, so 120 Hz panels can idle down), only while a request is in flight.
- * State changes get one short scale "pop" (ViewPropertyAnimator, ends by itself); results flash for ~1 s.
+ * A state change is one redraw; results flash for ~1 s. No view property animations (alpha, scale): this view is
+ * the root of a window drawn in software, where they change nothing on screen and still redraw every frame.
  *
- * While idle the window is just the circle plus a hairline for the shadow (so the transparent margin never
- * swallows taps meant for the app below); while recording/busy it grows by [padPx] on each side for the level
- * halo and the cancel badge.
+ * The window only grows (by [padPx] on each side) while recording, for the level halo and the cancel badge, so the
+ * transparent margin doesn't swallow taps meant for the app below the rest of the time.
  */
 @SuppressLint("ViewConstructor") // created in code only, never inflated
 class BubbleView(context: Context, val diameterPx: Int) : View(context) {
@@ -35,12 +33,12 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
 
     private val density = resources.displayMetrics.density
 
-    /** Padding around the circle for the level halo and the cancel badge (only while expanded). */
-    val padPx: Int = (diameterPx * 0.3f).toInt()
-    private val compactPadPx: Int = (3 * density).toInt()
+    private val padPx: Int = (22 * density).toInt()
+    /** Room for the rim, and at least a 48 dp touch target for the small size. */
+    private val compactPadPx: Int = maxOf((3 * density).toInt(), ((48 * density).toInt() - diameterPx) / 2)
 
     /** Current window size for [state]. */
-    val sizePx: Int get() = diameterPx + 2 * (if (state == State.IDLE) compactPadPx else padPx)
+    val sizePx: Int get() = diameterPx + 2 * (if (state == State.RECORDING) padPx else compactPadPx)
 
     var state: State = State.IDLE
         set(value) {
@@ -53,7 +51,6 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
             describe()
             requestLayout()
             invalidate()
-            pop()
         }
 
     /** Mic level 0..1 while recording. Fast attack, slower release, so the halo breathes instead of flickering. */
@@ -76,7 +73,7 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
             invalidate()
         }
 
-    /** Groq key or mic permission missing: a small amber dot invites a tap (which opens the setup). */
+    /** Groq key or mic permission missing: an amber dot invites a tap (which opens the setup). */
     var needsSetup: Boolean = false
         set(value) {
             if (field == value) return
@@ -92,38 +89,26 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
         invalidate()
     }
 
-    // ---- Paints (allocated once; shaders rebuilt only when the window size changes) -------------------------
+    // ---- Colours and paints (allocated once) ----------------------------------------------------------------
 
-    private val body = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val haloRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.5f * density
-        color = COLOR_REC
-    }
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = density
-        color = 0x59FFFFFF
-    }
-    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
+    private val accent = context.getColor(R.color.accent)
+    private val onAccent = context.getColor(R.color.on_accent)
+    private val surface = context.getColor(R.color.card)
+    private val readyRim = context.getColor(R.color.bubble_rim)
+    private val amber = context.getColor(R.color.amber)
+    private val warn = context.getColor(R.color.warn)
+    private val rec = context.getColor(R.color.rec)
+    private val onRec = context.getColor(R.color.on_rec)
+    private val badge = context.getColor(R.color.badge)
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        strokeWidth = diameterPx * 0.075f
     }
-    private val glyphFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    private val spin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = diameterPx * 0.075f
-    }
-    private val badgeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xEB1E1E28.toInt() }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_WARN }
-
-    private val idleColor = context.getColor(R.color.bubble)
+    private val glyphWidth = diameterPx * 0.075f
+    private val rimWidth = 1.5f * density
 
     private val rect = RectF()
     private val path = Path()
@@ -152,135 +137,117 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
 
     private val cx get() = width / 2f
     private val cy get() = height / 2f
-    private val radius get() = diameterPx / 2f
+    private val radius = diameterPx / 2f
 
-    val badgeRadius: Float get() = diameterPx * 0.22f
-    val badgeCx: Float get() = if (badgeOnLeft) cx - radius * 0.8f else cx + radius * 0.8f
-    val badgeCy: Float get() = cy - radius * 0.8f
+    // ---- Cancel badge: outside the disc, so a tap on the disc always stops and never discards -----------------
 
-    fun isOnBadge(x: Float, y: Float): Boolean {
-        val dx = x - badgeCx
-        val dy = y - badgeCy
-        val r = badgeRadius + 8 * density // generous touch slop
-        return dx * dx + dy * dy <= r * r
-    }
+    private val badgeRadius = 14 * density
+    private val badgeOffset = minOf((radius + 19 * density) * 0.7071f, radius + 8 * density)
+    private val badgeCx get() = if (badgeOnLeft) cx - badgeOffset else cx + badgeOffset
+    private val badgeCy get() = cy - badgeOffset
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val r = radius
-        val x = w / 2f
-        val y = h / 2f
-        val sr = r + 2.6f * density
-        shadow.shader = RadialGradient(
-            x, y + density, sr,
-            intArrayOf(0x40000000, 0x40000000, 0x00000000), floatArrayOf(0f, (r - density) / sr, 1f), Shader.TileMode.CLAMP,
-        )
-        val hr = r + padPx
-        halo.shader = RadialGradient(
-            x, y, hr,
-            intArrayOf(0x00D92D20, 0x66D92D20, 0x00D92D20), floatArrayOf(0f, r / hr, 1f), Shader.TileMode.CLAMP,
-        )
-        spin.shader = SweepGradient(x, y, intArrayOf(0x00FFFFFF, 0xFFFFFFFF.toInt()), floatArrayOf(0f, 0.8f))
-    }
+    fun isOnBadge(x: Float, y: Float): Boolean =
+        hypot(x - cx, y - cy) > radius + rimWidth && hypot(x - badgeCx, y - badgeCy) <= 20 * density
+
+    // ---- Drawing ----------------------------------------------------------------------------------------------
 
     override fun onDraw(canvas: Canvas) {
-        val r = radius
-        if (state == State.RECORDING && level > 0f) {
-            canvas.drawCircle(cx, cy, r + padPx * level, halo)
-            haloRing.alpha = (90 * level).toInt().coerceIn(0, 255)
-            canvas.drawCircle(cx, cy, r + padPx * level * 0.8f, haloRing)
-        }
-        canvas.drawCircle(cx, cy, r + 2.6f * density, shadow)
-        body.color = when {
-            state == State.RECORDING -> COLOR_REC
-            feedback == Feedback.DONE -> COLOR_DONE
-            feedback == Feedback.WARN -> COLOR_WARN
-            feedback == Feedback.ERROR -> COLOR_REC
-            else -> idleColor
-        }
-        canvas.drawCircle(cx, cy, r, body)
-        canvas.drawCircle(cx, cy, r - rim.strokeWidth / 2, rim)
-
-        when (state) {
-            State.IDLE -> when (feedback) {
-                Feedback.DONE -> drawCheck(canvas, r)
-                Feedback.WARN, Feedback.ERROR -> drawExclamation(canvas, r)
-                Feedback.NONE -> {
-                    drawMic(canvas, r)
-                    if (needsSetup) drawSetupDot(canvas, r)
-                }
-            }
-            State.RECORDING -> {
-                val s = r * 0.3f
+        when {
+            state == State.RECORDING -> drawRecording(canvas)
+            state == State.BUSY -> {
+                drawBody(canvas, surface, accent)
+                val s = radius * 0.46f
                 rect.set(cx - s, cy - s, cx + s, cy + s)
-                canvas.drawRoundRect(rect, s * 0.35f, s * 0.35f, glyphFill)
-                drawBadge(canvas)
+                canvas.drawArc(rect, spinnerAngle, 270f, false, stroke(accent, glyphWidth))
             }
-            State.BUSY -> {
-                val s = r * 0.48f
-                rect.set(cx - s, cy - s, cx + s, cy + s)
-                canvas.save()
-                canvas.rotate(spinnerAngle, cx, cy)
-                canvas.drawArc(rect, 0f, 288f, false, spin)
-                canvas.restore()
+            feedback == Feedback.DONE -> {
+                drawBody(canvas, accent, readyRim)
+                drawCheck(canvas, onAccent)
+            }
+            feedback != Feedback.NONE -> {
+                val c = if (feedback == Feedback.WARN) amber else warn
+                drawBody(canvas, surface, c)
+                drawExclamation(canvas, c)
+            }
+            needsSetup -> {
+                drawBody(canvas, surface, accent)
+                drawMic(canvas, accent)
+                val r = radius * 0.22f
+                canvas.drawCircle(cx + radius * 0.72f, cy - radius * 0.72f, r + rimWidth, solid(surface))
+                canvas.drawCircle(cx + radius * 0.72f, cy - radius * 0.72f, r, solid(amber))
+            }
+            else -> {
+                drawBody(canvas, accent, readyRim)
+                drawMic(canvas, onAccent)
             }
         }
     }
 
-    private fun drawMic(canvas: Canvas, r: Float) {
+    private fun solid(color: Int) = fill.apply { this.color = color }
+
+    private fun stroke(color: Int, width: Float) = line.apply { this.color = color; strokeWidth = width }
+
+    /** Rounded square with the corner proportion of the quick settings tiles. */
+    private fun drawBody(canvas: Canvas, color: Int, rim: Int) {
+        val corner = diameterPx * 0.30f
+        val r = radius + rimWidth
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, corner + rimWidth, corner + rimWidth, solid(rim))
+        rect.inset(rimWidth, rimWidth)
+        canvas.drawRoundRect(rect, corner, corner, solid(color))
+    }
+
+    private fun drawRecording(canvas: Canvas) {
+        if (level > 0f) {
+            fill.color = rec
+            fill.alpha = 0x47
+            canvas.drawCircle(cx, cy, radius + 4 * density + level * (padPx - 6 * density), fill)
+        }
+        canvas.drawCircle(cx, cy, radius + rimWidth, solid(onRec))
+        canvas.drawCircle(cx, cy, radius, solid(rec))
+        val s = diameterPx * 0.15f
+        rect.set(cx - s, cy - s, cx + s, cy + s)
+        canvas.drawRoundRect(rect, s * 0.3f, s * 0.3f, solid(onRec))
+
+        canvas.drawCircle(badgeCx, badgeCy, badgeRadius, solid(badge))
+        canvas.drawCircle(badgeCx, badgeCy, badgeRadius - density / 2, stroke(0x66FFFFFF, density))
+        val a = 4.5f * density
+        stroke(onRec, 2 * density)
+        canvas.drawLine(badgeCx - a, badgeCy - a, badgeCx + a, badgeCy + a, line)
+        canvas.drawLine(badgeCx - a, badgeCy + a, badgeCx + a, badgeCy - a, line)
+    }
+
+    private fun drawMic(canvas: Canvas, color: Int) {
+        val r = radius
         val w = r * 0.30f
         val h = r * 0.56f
         val top = cy - r * 0.52f
         rect.set(cx - w / 2, top, cx + w / 2, top + h)
-        canvas.drawRoundRect(rect, w / 2, w / 2, glyphFill)
-        path.reset()
+        canvas.drawRoundRect(rect, w / 2, w / 2, solid(color))
         val cupR = r * 0.34f
-        rect.set(cx - cupR, top + h - cupR * 1.25f, cx + cupR, top + h + cupR * 0.75f)
-        path.addArc(rect, 0f, 180f)
-        canvas.drawPath(path, glyph)
         val stemTop = top + h + cupR * 0.75f
-        canvas.drawLine(cx, stemTop, cx, stemTop + r * 0.16f, glyph)
+        rect.set(cx - cupR, top + h - cupR * 1.25f, cx + cupR, stemTop)
+        stroke(color, glyphWidth)
+        canvas.drawArc(rect, 0f, 180f, false, line)
+        canvas.drawLine(cx, stemTop, cx, stemTop + r * 0.16f, line)
     }
 
-    private fun drawCheck(canvas: Canvas, r: Float) {
+    private fun drawCheck(canvas: Canvas, color: Int) {
+        val r = radius
         path.reset()
         path.moveTo(cx - r * 0.32f, cy + r * 0.02f)
         path.lineTo(cx - r * 0.08f, cy + r * 0.26f)
         path.lineTo(cx + r * 0.34f, cy - r * 0.2f)
-        canvas.drawPath(path, glyph)
+        canvas.drawPath(path, stroke(color, glyphWidth))
     }
 
-    private fun drawExclamation(canvas: Canvas, r: Float) {
-        canvas.drawLine(cx, cy - r * 0.34f, cx, cy + r * 0.06f, glyph)
-        canvas.drawCircle(cx, cy + r * 0.3f, glyph.strokeWidth * 0.62f, glyphFill)
-    }
-
-    private fun drawSetupDot(canvas: Canvas, r: Float) {
-        val dx = cx + r * 0.68f
-        val dy = cy - r * 0.68f
-        val dr = r * 0.2f
-        canvas.drawCircle(dx, dy, dr + density * 1.5f, glyphFill)
-        canvas.drawCircle(dx, dy, dr, dot)
-    }
-
-    private fun drawBadge(canvas: Canvas) {
-        val br = badgeRadius
-        canvas.drawCircle(badgeCx, badgeCy, br, badgeFill)
-        canvas.drawCircle(badgeCx, badgeCy, br - rim.strokeWidth / 2, rim)
-        val s = br * 0.4f
-        val old = glyph.strokeWidth
-        glyph.strokeWidth = br * 0.2f
-        canvas.drawLine(badgeCx - s, badgeCy - s, badgeCx + s, badgeCy + s, glyph)
-        canvas.drawLine(badgeCx - s, badgeCy + s, badgeCx + s, badgeCy - s, glyph)
-        glyph.strokeWidth = old
+    private fun drawExclamation(canvas: Canvas, color: Int) {
+        val r = radius
+        canvas.drawLine(cx, cy - r * 0.34f, cx, cy + r * 0.06f, stroke(color, glyphWidth))
+        canvas.drawCircle(cx, cy + r * 0.3f, glyphWidth * 0.62f, solid(color))
     }
 
     // ---- Transitions (all finite) ----------------------------------------------------------------------------
-
-    /** Fades in when the window is added. */
-    fun appear() {
-        alpha = 0f
-        animate().alpha(1f).setDuration(120L)
-    }
 
     /** Shows a result glyph on the idle bubble for about a second. */
     fun flash(kind: Feedback) {
@@ -288,27 +255,19 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
         feedback = kind
         describe()
         invalidate()
-        pop()
         removeCallbacks(clearFeedback)
         postDelayed(clearFeedback, FEEDBACK_MS)
     }
 
-    private fun pop() {
-        if (!isAttachedToWindow) return
-        scaleX = 0.88f
-        scaleY = 0.88f
-        animate().scaleX(1f).scaleY(1f).setDuration(180L).setInterpolator(DecelerateInterpolator())
-    }
-
     private fun describe() {
         contentDescription = when {
-            state == State.RECORDING -> "Grabando. Toca para enviar"
+            state == State.RECORDING -> "Grabando. Toca para terminar"
             state == State.BUSY -> "Transcribiendo"
-            feedback == Feedback.DONE -> "Texto insertado"
+            feedback == Feedback.DONE -> "Texto escrito"
             feedback == Feedback.WARN -> "No se detectó voz"
             feedback == Feedback.ERROR -> "No se pudo dictar"
-            needsSetup -> "Dictar por voz (falta configurar FreeFlow)"
-            else -> "Dictar por voz"
+            needsSetup -> "Dictar. Falta configurar FreeFlow"
+            else -> "Dictar"
         }
     }
 
@@ -326,14 +285,10 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
     override fun onDetachedFromWindow() {
         stopSpinner()
         removeCallbacks(clearFeedback)
-        animate().cancel()
         super.onDetachedFromWindow()
     }
 
     companion object {
-        private const val COLOR_REC = 0xFFD92D20.toInt()
-        private const val COLOR_DONE = 0xFF1B7F47.toInt()
-        private const val COLOR_WARN = 0xFFB45F06.toInt()
         private const val SPINNER_FRAME_MS = 80L
         private const val FEEDBACK_MS = 1100L
     }

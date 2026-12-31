@@ -33,36 +33,29 @@
             android:orientation="vertical"
             android:paddingStart="@dimen/screen_side"
             android:paddingEnd="@dimen/screen_side"
-            android:paddingBottom="32dp">
+            android:paddingBottom="24dp">
 
-            <TextView
-                style="@style/SectionTitle"
-                android:text="@string/sec_groq" />
-
-            <LinearLayout
-                style="@style/CellSingle">
+            <LinearLayout style="@style/CellSingle">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                    android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/groqStatus"
                         style="@style/CellTitle"
                         android:layout_width="0dp"
                         android:layout_weight="1"
-                        android:accessibilityLiveRegion="polite" />
+                        android:text="@string/sec_groq" />
 
                     <TextView
-                        android:id="@+id/groqPill"
+                        android:id="@+id/groqState"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:importantForAccessibility="no"
-                        android:fontFamily="@font/semibold"
-                        android:textSize="14sp"
-                        android:layout_marginStart="12dp" />
+                        android:layout_marginStart="12dp"
+                        android:accessibilityLiveRegion="polite"
+                        android:textAppearance="@style/Type.Strong"
+                        android:textSize="14sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -72,54 +65,58 @@
                     android:orientation="vertical">
 
                     <TextView
-                        style="@style/Body"
+                        android:id="@+id/groqMessage"
+                        style="@style/Caption"
+                        android:accessibilityLiveRegion="polite"
                         android:text="@string/groq_body" />
 
                     <EditText
                         android:id="@+id/groqKey"
                         style="@style/Field"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/field_inset"
                         android:hint="@string/groq_key_hint"
                         android:importantForAutofill="no"
                         android:inputType="textPassword"
-                        android:singleLine="true"
-                        android:background="@drawable/field_inset" />
+                        android:singleLine="true" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginTop="12dp">
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
 
                         <Button
                             android:id="@+id/groqPaste"
                             style="@style/BtnTonal"
-                            android:text="@string/action_paste"
-                            android:layout_width="0dp"
-                            android:layout_weight="1" />
-
-                        <Button
-                            android:id="@+id/groqConnect"
-                            style="@style/BtnFilled"
-                            android:text="@string/action_connect"
                             android:layout_width="0dp"
                             android:layout_weight="1"
-                            android:layout_marginStart="8dp" />
+                            android:text="@string/action_paste" />
+
+                        <Button
+                            android:id="@+id/groqSave"
+                            style="@style/BtnFilled"
+                            android:layout_width="0dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/action_save" />
                     </LinearLayout>
 
                     <Button
                         android:id="@+id/groqGetKey"
                         style="@style/Btn"
-                        android:text="@string/action_get_key"
+                        android:layout_gravity="center_horizontal"
                         android:layout_marginTop="4dp"
-                        android:layout_gravity="center_horizontal" />
+                        android:layout_marginBottom="-10dp"
+                        android:text="@string/action_get_key" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/groqActions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginTop="12dp">
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
 
                     <Button
                         android:id="@+id/groqChange"
@@ -127,50 +124,22 @@
                         android:text="@string/action_change_key" />
 
                     <Button
-                        android:id="@+id/groqDisconnect"
+                        android:id="@+id/groqRemove"
                         style="@style/BtnDanger"
-                        android:text="@string/action_disconnect"
                         android:layout_marginStart="8dp"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:autoSizeMaxTextSize="15sp"
-                        android:autoSizeMinTextSize="9sp"
-                        android:autoSizeTextType="uniform"
-                        android:gravity="start|center_vertical"
-                        android:maxLines="1" />
+                        android:text="@string/action_remove_key" />
                 </LinearLayout>
             </LinearLayout>
 
             <TextView
-                style="@style/GroupNote"
-                android:text="@string/free_tier_note" />
-
-            <TextView
                 style="@style/SectionTitle"
-                android:text="@string/sec_stt" />
+                android:text="@string/sec_dictation" />
 
             <FrameLayout
+                android:id="@+id/languageCell"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/cell_top">
-
-                <Spinner
-                    android:id="@+id/sttModel"
-                    style="@style/ChoiceCell"
-                    android:contentDescription="@string/stt_model" />
-
-                <TextView
-                    style="@style/CellLabel"
-                    android:labelFor="@+id/sttModel"
-                    android:text="@string/stt_model" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/cell_mid"
-                android:layout_marginTop="@dimen/cell_gap">
 
                 <Spinner
                     android:id="@+id/language"
@@ -179,12 +148,12 @@
 
                 <TextView
                     style="@style/CellLabel"
-                    android:labelFor="@+id/language"
                     android:text="@string/language" />
             </FrameLayout>
 
             <LinearLayout
-                style="@style/CellBottom">
+                android:id="@+id/vocabularyCell"
+                style="@style/CellMid">
 
                 <TextView
                     style="@style/CellTitle"
@@ -200,95 +169,37 @@
                     android:inputType="textMultiLine" />
             </LinearLayout>
 
-            <TextView
-                style="@style/SectionTitle"
-                android:text="@string/sec_refine" />
-
             <LinearLayout
-                style="@style/CellTop"
-                android:orientation="vertical">
+                android:id="@+id/refineEnabledCell"
+                style="@style/CellMid">
 
                 <Switch
                     android:id="@+id/refineEnabled"
                     style="@style/Toggle"
                     android:text="@string/refine_enabled" />
+
+                <TextView
+                    style="@style/ToggleHint"
+                    android:text="@string/refine_body" />
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/refineOptions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:id="@+id/extraInstructionsCell"
+                style="@style/CellBottom">
 
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/cell_mid"
-                    android:layout_marginTop="@dimen/cell_gap">
+                <TextView
+                    style="@style/CellTitle"
+                    android:labelFor="@+id/extraInstructions"
+                    android:text="@string/extra_instructions" />
 
-                    <Spinner
-                        android:id="@+id/refineModel"
-                        style="@style/ChoiceCell"
-                        android:contentDescription="@string/refine_model" />
-
-                    <TextView
-                        style="@style/CellLabel"
-                        android:labelFor="@+id/refineModel"
-                        android:text="@string/refine_model" />
-                </FrameLayout>
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/cell_mid"
-                    android:layout_marginTop="@dimen/cell_gap">
-
-                    <Spinner
-                        android:id="@+id/refineFallback"
-                        style="@style/ChoiceCell"
-                        android:contentDescription="@string/refine_fallback" />
-
-                    <TextView
-                        style="@style/CellLabel"
-                        android:labelFor="@+id/refineFallback"
-                        android:text="@string/refine_fallback" />
-                </FrameLayout>
-
-                <LinearLayout
-                    style="@style/CellMid"
-                    android:orientation="vertical">
-
-                    <Switch
-                        android:id="@+id/refineGuard"
-                        style="@style/Toggle"
-                        android:text="@string/refine_guard" />
-
-                    <TextView
-                        style="@style/ToggleHint"
-                        android:text="@string/refine_guard_hint" />
-                </LinearLayout>
-
-                <LinearLayout
-                    style="@style/CellBottom">
-
-                    <TextView
-                        style="@style/CellTitle"
-                        android:labelFor="@+id/extraInstructions"
-                        android:text="@string/extra_instructions" />
-
-                    <EditText
-                        android:id="@+id/extraInstructions"
-                        style="@style/InlineField"
-                        android:gravity="top"
-                        android:hint="@string/extra_instructions_hint"
-                        android:importantForAutofill="no"
-                        android:inputType="textMultiLine|textCapSentences" />
-                </LinearLayout>
+                <EditText
+                    android:id="@+id/extraInstructions"
+                    style="@style/InlineField"
+                    android:gravity="top"
+                    android:hint="@string/extra_instructions_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences" />
             </LinearLayout>
-
-            <TextView
-                style="@style/GroupNote"
-                android:text="@string/refine_body" />
 
             <TextView
                 style="@style/SectionTitle"
@@ -298,41 +209,46 @@
                 android:id="@+id/serviceOff"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/notice"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/cell_single"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="16dp"
-                android:layout_marginBottom="8dp">
+                android:padding="16dp">
 
                 <TextView
                     style="@style/Body"
                     android:layout_width="0dp"
-                    android:layout_weight="1"
                     android:layout_marginTop="0dp"
+                    android:layout_weight="1"
                     android:text="@string/service_off" />
 
                 <Button
                     android:id="@+id/serviceOn"
                     style="@style/BtnFilled"
-                    android:text="@string/action_enable"
-                    android:layout_marginStart="12dp" />
+                    android:layout_marginStart="12dp"
+                    android:text="@string/action_enable" />
             </LinearLayout>
 
             <LinearLayout
-                style="@style/CellTop"
-                android:orientation="vertical">
+                android:id="@+id/bubbleEnabledCell"
+                style="@style/CellTop">
 
                 <Switch
                     android:id="@+id/bubbleEnabled"
                     style="@style/Toggle"
                     android:text="@string/bubble_enabled" />
+
+                <TextView
+                    style="@style/ToggleHint"
+                    android:text="@string/bubble_enabled_hint" />
             </LinearLayout>
 
             <FrameLayout
+                android:id="@+id/bubbleSizeCell"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/cell_mid"
-                android:layout_marginTop="@dimen/cell_gap">
+                android:layout_marginTop="@dimen/cell_gap"
+                android:background="@drawable/cell_mid">
 
                 <Spinner
                     android:id="@+id/bubbleSize"
@@ -341,30 +257,12 @@
 
                 <TextView
                     style="@style/CellLabel"
-                    android:labelFor="@+id/bubbleSize"
                     android:text="@string/bubble_size" />
             </FrameLayout>
 
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/cell_mid"
-                android:layout_marginTop="@dimen/cell_gap">
-
-                <Spinner
-                    android:id="@+id/maxDuration"
-                    style="@style/ChoiceCell"
-                    android:contentDescription="@string/max_duration" />
-
-                <TextView
-                    style="@style/CellLabel"
-                    android:labelFor="@+id/maxDuration"
-                    android:text="@string/max_duration" />
-            </FrameLayout>
-
             <LinearLayout
-                style="@style/CellMid"
-                android:orientation="vertical">
+                android:id="@+id/hapticsCell"
+                style="@style/CellBottom">
 
                 <Switch
                     android:id="@+id/haptics"
@@ -372,43 +270,17 @@
                     android:text="@string/haptics" />
             </LinearLayout>
 
-            <LinearLayout
-                style="@style/CellBottom"
-                android:orientation="vertical">
-
-                <Switch
-                    android:id="@+id/preferPaste"
-                    style="@style/Toggle"
-                    android:text="@string/prefer_paste" />
-
-                <TextView
-                    style="@style/ToggleHint"
-                    android:text="@string/prefer_paste_hint" />
-            </LinearLayout>
-
             <TextView
                 style="@style/GroupNote"
-                android:text="@string/bubble_tips" />
-
-            <Button
-                android:id="@+id/turnOff"
-                style="@style/BtnDanger"
-                android:text="@string/turn_off"
-                android:layout_marginTop="8dp" />
-
-            <TextView
-                android:id="@+id/turnOffBody"
-                style="@style/GroupNote"
-                android:layout_marginTop="0dp"
-                android:text="@string/turn_off_body" />
+                android:text="@string/usage" />
 
             <TextView
                 style="@style/SectionTitle"
-                android:text="@string/sec_privacy" />
+                android:text="@string/history_title" />
 
             <LinearLayout
-                style="@style/CellSingle"
-                android:orientation="vertical">
+                android:id="@+id/keepHistoryCell"
+                style="@style/CellSingle">
 
                 <Switch
                     android:id="@+id/keepHistory"
@@ -420,40 +292,151 @@
                     android:text="@string/keep_history_hint" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/more"
+                style="@style/CellTitle"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/cell_single"
+                android:drawableEnd="@drawable/ic_chevron_down"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/sec_more" />
+
             <LinearLayout
+                android:id="@+id/moreRows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="12dp">
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                <Button
-                    android:id="@+id/clearHistory"
-                    style="@style/BtnTonal"
-                    android:text="@string/clear_history" />
 
-                <Button
-                    android:id="@+id/resetStats"
-                    style="@style/BtnDanger"
-                    android:text="@string/reset_stats"
-                    android:layout_marginStart="8dp"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:autoSizeMaxTextSize="15sp"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeTextType="uniform"
-                    android:gravity="start|center_vertical"
-                    android:maxLines="1" />
+            <FrameLayout
+                android:id="@+id/sttModelCell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/cell_gap"
+                android:background="@drawable/cell_mid">
+
+                <Spinner
+                    android:id="@+id/sttModel"
+                    style="@style/ChoiceCell"
+                    android:contentDescription="@string/stt_model" />
+
+                <TextView
+                    style="@style/CellLabel"
+                    android:text="@string/stt_model" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/refineModelCell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/cell_gap"
+                android:background="@drawable/cell_mid">
+
+                <Spinner
+                    android:id="@+id/refineModel"
+                    style="@style/ChoiceCell"
+                    android:contentDescription="@string/refine_model" />
+
+                <TextView
+                    style="@style/CellLabel"
+                    android:text="@string/refine_model" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/refineFallbackCell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/cell_gap"
+                android:background="@drawable/cell_mid">
+
+                <Spinner
+                    android:id="@+id/refineFallback"
+                    style="@style/ChoiceCell"
+                    android:contentDescription="@string/refine_fallback" />
+
+                <TextView
+                    style="@style/CellLabel"
+                    android:text="@string/refine_fallback" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/refineGuardCell"
+                style="@style/CellMid">
+
+                <Switch
+                    android:id="@+id/refineGuard"
+                    style="@style/Toggle"
+                    android:text="@string/refine_guard" />
+
+                <TextView
+                    style="@style/ToggleHint"
+                    android:text="@string/refine_guard_hint" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/maxDurationCell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/cell_gap"
+                android:background="@drawable/cell_mid">
+
+                <Spinner
+                    android:id="@+id/maxDuration"
+                    style="@style/ChoiceCell"
+                    android:contentDescription="@string/max_duration" />
+
+                <TextView
+                    style="@style/CellLabel"
+                    android:text="@string/max_duration" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/preferPasteCell"
+                style="@style/CellBottom">
+
+                <Switch
+                    android:id="@+id/preferPaste"
+                    style="@style/Toggle"
+                    android:text="@string/prefer_paste" />
+
+                <TextView
+                    style="@style/ToggleHint"
+                    android:text="@string/prefer_paste_hint" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/turnOff"
+                style="@style/CellSingle"
+                android:layout_marginTop="8dp">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/turn_off"
+                    android:textColor="@color/warn" />
+
+                <TextView
+                    style="@style/Caption"
+                    android:text="@string/turn_off_body" />
             </LinearLayout>
 
             <TextView
                 style="@style/GroupNote"
+                android:text="@string/free_tier_note" />
+
+            </LinearLayout>
+
+            <TextView
+                style="@style/GroupNote"
+                android:layout_marginTop="24dp"
                 android:text="@string/privacy_body" />
 
             <TextView
                 android:id="@+id/version"
-                style="@style/GroupNote"
-                android:layout_marginTop="24dp" />
+                style="@style/GroupNote" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

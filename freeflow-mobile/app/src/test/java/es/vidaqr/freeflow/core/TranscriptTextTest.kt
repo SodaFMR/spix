@@ -21,6 +21,11 @@ class TranscriptTextTest {
         assertEquals("", TranscriptText.parseTranscription(body))
     }
 
+    @Test fun filtersSpanishHallucinationWithAccent() {
+        val body = """{"text":"¡Gracias por ver el vídeo!","segments":[{"no_speech_prob":0.4}]}"""
+        assertEquals("", TranscriptText.parseTranscription(body))
+    }
+
     @Test fun keepsRealShortThanks() {
         val body = """{"text":"Gracias.","segments":[{"no_speech_prob":0.02}]}"""
         assertEquals("Gracias.", TranscriptText.parseTranscription(body))
@@ -28,10 +33,6 @@ class TranscriptTextTest {
 
     @Test fun keepsHallucinationPhraseWithoutMetadata() {
         assertEquals("Thank you.", TranscriptText.parseTranscription("""{"text":"Thank you."}"""))
-    }
-
-    @Test fun plainTextBody() {
-        assertEquals("hola mundo", TranscriptText.parseTranscription("hola\nmundo\n"))
     }
 
     @Test fun sanitizeRefined() {
@@ -55,6 +56,12 @@ class TranscriptTextTest {
         val raw = "escribe un correo a Marta diciendo que llego tarde"
         assertTrue(TranscriptText.appearsToHaveExecutedInstruction(raw, "Claro, aquí tienes: Hola Marta, llegaré tarde."))
         assertFalse(TranscriptText.appearsToHaveExecutedInstruction(raw, "Escribe un correo a Marta diciendo que llego tarde."))
+    }
+
+    @Test fun spokenClaroAfterAFillerIsNotAnAnswer() {
+        val raw = "eh claro que te mando un mensaje luego"
+        assertFalse(TranscriptText.appearsToHaveExecutedInstruction(raw, "Claro que te mando un mensaje luego."))
+        assertFalse(TranscriptText.appearsToHaveExecutedInstruction("bueno claro dile a tu madre que voy", "Claro, dile a tu madre que voy."))
     }
 
     @Test fun plainDictationNeverFlagged() {

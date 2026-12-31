@@ -8,7 +8,6 @@ import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.PendingTake
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
-import es.vidaqr.freeflow.data.Stats
 import es.vidaqr.freeflow.groq.Cooldowns
 import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.groq.GroqException
@@ -22,19 +21,18 @@ class DictationPipeline(context: Context) {
     private val app = context.applicationContext
     private val settings = Settings(app)
     private val secrets = SecretStore(app)
-    private val stats = Stats(app)
     private val history = History(app)
 
     sealed class Outcome {
         data class Text(val text: String, val note: String?) : Outcome()
         object NothingHeard : Outcome()
-        /** [retryable]: the audio was kept in [PendingTake] and can be retried from the dashboard. */
+        /** [retryable]: the audio was kept in [PendingTake] and can be retried from the app. */
         data class Failure(val message: String, val retryable: Boolean) : Outcome()
     }
 
     /** Consumes [audio]: deleted on success, moved to [PendingTake] on a retryable failure. */
     fun process(audio: File, audioMs: Long): Outcome {
-        val outcome = run(audio, audioMs)
+        val outcome = run(audio)
         if (outcome is Outcome.Failure && outcome.retryable && audio.exists()) {
             PendingTake(app).save(audio, audioMs, outcome.message)
         } else {
@@ -45,10 +43,10 @@ class DictationPipeline(context: Context) {
 
     private fun fail(message: String, retryable: Boolean = true) = Outcome.Failure(message, retryable)
 
-    private fun run(audio: File, audioMs: Long): Outcome {
+    private fun run(audio: File): Outcome {
         try {
-            val key = secrets.getApiKey() ?: return fail("Conecta tu cuenta de Groq en la app")
-            if (!isOnline()) return fail("Sin conexión a internet")
+            val key = secrets.getApiKey() ?: return fail("Falta la clave de Groq")
+            if (!isOnline(app)) return fail("Sin conexión a internet")
             val client = GroqClient(key)
 
             // Vocabulary doubles as a Whisper spelling prompt (Whisper reads at most ~224 tokens).
@@ -57,7 +55,9 @@ class DictationPipeline(context: Context) {
             // Keep the TLS session only if a cleanup request will almost certainly follow.
             val willRefine = refine && listOf(settings.refineModel, settings.refineFallbackModel)
                 .any { it.isNotBlank() && !Cooldowns.isCooling(it) }
-            var raw = client.transcribe(audio, settings.sttModel, settings.language, sttPrompt, keepAlive = willRefine)
+            var raw = Transcriber(settings.sttModel) { model ->
+                client.transcribe(audio, model, settings.language, sttPrompt, keepAlive = willRefine)
+            }.transcribe()
             if (TranscriptText.isPromptEcho(raw, sttPrompt)) raw = ""
             if (raw.isBlank()) return Outcome.NothingHeard
 
@@ -80,9 +80,8 @@ class DictationPipeline(context: Context) {
             }
             if (text.isBlank()) return Outcome.NothingHeard
 
-            stats.record(TranscriptText.wordCount(text), audioMs)
             if (settings.keepHistory) {
-                history.add(History.Item(System.currentTimeMillis(), raw, text, model, audioMs))
+                history.add(History.Item(System.currentTimeMillis(), text, model))
             }
             return Outcome.Text(text, note)
         } catch (e: GroqException) {
@@ -93,15 +92,17 @@ class DictationPipeline(context: Context) {
         } catch (e: SocketTimeoutException) {
             return fail("Groq tardó demasiado en responder")
         } catch (e: IOException) {
-            return fail("Error de red: ${e.message ?: "desconocido"}")
+            return fail("Se cortó la conexión con Groq")
         } catch (e: Exception) {
-            return fail("Error inesperado: ${e.javaClass.simpleName}", retryable = false)
+            return fail("Error inesperado (${e.javaClass.simpleName})")
         }
     }
 
-    private fun isOnline(): Boolean {
-        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return true
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    companion object {
+        fun isOnline(context: Context): Boolean {
+            val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
     }
 }

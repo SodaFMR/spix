@@ -12,8 +12,8 @@ import es.vidaqr.freeflow.core.TextMerge
 
 /**
  * Puts the dictated text into whatever field has input focus *now* (no node is held while Groq works, so a
- * dictation can never land in a field the user already left). Order: SET_TEXT (keeps the clipboard untouched,
- * then verified), paste, clipboard.
+ * dictation can never land in a field the user already left). Order: type it like a keyboard (Android 13+),
+ * SET_TEXT (keeps the clipboard untouched, then verified), paste, clipboard.
  */
 object TextInserter {
 
@@ -23,13 +23,22 @@ object TextInserter {
     private const val VERIFY_DELAY_MS = 250L
 
     fun insert(service: AccessibilityService, handler: Handler, text: String, preferPaste: Boolean, done: (Result) -> Unit) {
+        if (!preferPaste && type(service, text)) {
+            done(Result.INSERTED)
+            return
+        }
         val node = focusedTextField(service)
         if (node == null) {
+            // Web pages expose no node to paste into, so typing is the only way there.
+            if (preferPaste && type(service, text)) {
+                done(Result.INSERTED)
+                return
+            }
             copy(service, text)
             done(Result.COPIED)
             return
         }
-        val existing = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+        val existing = textOf(node)
         val merged = TextMerge.insert(existing, node.textSelectionStart, node.textSelectionEnd, text)
         val span = merged.text.substring(merged.start, merged.cursor)
 
@@ -45,18 +54,13 @@ object TextInserter {
                 node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
                 // Some apps report success and ignore the change. Only if the field is provably unchanged *and*
                 // still focused do we paste; any change counts as landed (apps may reformat), so no duplicates.
+                // A fresh findFocus, never node.refresh(): looking a node up by id makes the system forward every
+                // text, scroll and click event of every app to this process until the service restarts.
                 handler.postDelayed({
-                    val refreshed = node.refresh()
-                    val now = if (!refreshed) null else if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
-                    val result = when {
-                        now == null || now != existing -> Result.INSERTED
-                        else -> {
-                            val current = focusedTextField(service)
-                            val sameField = current != null && current == node
-                            current?.recycleCompat()
-                            if (sameField) paste(service, node, span) else copy(service, text).let { Result.COPIED }
-                        }
-                    }
+                    val current = focusedTextField(service)
+                    val unchanged = current != null && current == node && textOf(current) == existing
+                    val result = if (unchanged) paste(service, current!!, span) else Result.INSERTED
+                    current?.recycleCompat()
                     node.recycleCompat()
                     done(result)
                 }, VERIFY_DELAY_MS)
@@ -68,6 +72,25 @@ object TextInserter {
         done(result)
     }
 
+    /**
+     * Commits [text] at the cursor through the accessibility input connection, as a keyboard would: it replaces the
+     * selection and leaves the rest of the field (mentions, formatting) and the clipboard alone.
+     * @return false when no field is connected, so the caller can use the node actions.
+     */
+    private fun type(service: AccessibilityService, text: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val im = service.inputMethod ?: return false
+        val ic = im.currentInputConnection ?: return false
+        val field = im.currentInputEditorInfo ?: return false
+        if (!im.currentInputStarted || InputTypes.isPassword(field.inputType)) return false
+        val around = ic.getSurroundingText(4, 1, 0) ?: return false // the app didn't answer
+        val s = around.text
+        val from = minOf(around.selectionStart, around.selectionEnd).coerceIn(0, s.length)
+        val to = maxOf(around.selectionStart, around.selectionEnd).coerceIn(0, s.length)
+        ic.commitText(TextMerge.fit(text, s.subSequence(0, from), s.subSequence(to, s.length)), 1, null)
+        return true
+    }
+
     /** The input-focused node if it's an editable, non-password field; caller recycles. */
     fun focusedTextField(service: AccessibilityService): AccessibilityNodeInfo? {
         val node = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
@@ -77,6 +100,9 @@ object TextInserter {
     }
 
     fun isPassword(node: AccessibilityNodeInfo): Boolean = node.isPassword || InputTypes.isPassword(node.inputType)
+
+    private fun textOf(node: AccessibilityNodeInfo): String =
+        if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
 
     private fun paste(service: AccessibilityService, node: AccessibilityNodeInfo, span: String): Result {
         copy(service, span)

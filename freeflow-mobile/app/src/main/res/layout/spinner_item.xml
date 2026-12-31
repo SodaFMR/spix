@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:ellipsize="end"
     android:maxLines="1"
-    android:paddingStart="18dp"
+    android:paddingStart="16dp"
     android:paddingEnd="48dp"
     android:paddingTop="36sp"
     android:paddingBottom="14dp"

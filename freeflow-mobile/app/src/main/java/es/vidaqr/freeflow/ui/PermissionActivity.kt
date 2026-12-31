@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
 import es.vidaqr.freeflow.R
@@ -14,7 +15,8 @@ import es.vidaqr.freeflow.R
 /**
  * Invisible trampoline: the accessibility service can't show a runtime-permission prompt itself. If the
  * permission is permanently denied, a small dialog explains it and offers the app's system settings page
- * instead of jumping there unannounced.
+ * instead of jumping there unannounced. Android reports a prompt closed with Back exactly like a permanent
+ * denial, so "permanent" here means that the answer came without a prompt on screen.
  */
 class PermissionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,7 +26,10 @@ class PermissionActivity : Activity() {
             return
         }
         when {
-            savedInstanceState == null -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ)
+            savedInstanceState == null -> {
+                askedAt = SystemClock.elapsedRealtime()
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ)
+            }
             // Recreated (rotation) while the "blocked" dialog was up: show it again instead of an invisible
             // window that swallows touches.
             savedInstanceState.getBoolean(KEY_BLOCKED) -> showBlocked()
@@ -52,14 +57,14 @@ class PermissionActivity : Activity() {
                 Toast.makeText(this, R.string.mic_ready, Toast.LENGTH_SHORT).show()
                 finish()
             }
-            grantResults.isNotEmpty() && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) ->
-                showBlocked()
+            grantResults.isNotEmpty() && SystemClock.elapsedRealtime() - askedAt < NO_PROMPT_MS -> showBlocked()
             else -> finish()
         }
     }
 
     /** Permanently denied: the only way back is the app's system settings page. */
     private var dialog: AlertDialog? = null
+    private var askedAt = 0L
 
     private fun showBlocked() {
         dialog = AlertDialog.Builder(this)
@@ -79,5 +84,7 @@ class PermissionActivity : Activity() {
     companion object {
         private const val REQ = 1
         private const val KEY_BLOCKED = "blocked"
+        /** A person needs longer than this to read and answer the system prompt. */
+        const val NO_PROMPT_MS = 700L
     }
 }

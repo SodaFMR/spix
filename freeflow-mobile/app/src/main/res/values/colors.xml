@@ -1,43 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Static light palette for Android 8 to 11. Android 12+ overrides the dynamic tokens in values-v31 and values-v34. -->
 <resources>
-    <!-- Surfaces -->
-    <color name="bg">#FFEDF0F7</color>
-    <color name="header">@color/bg</color>
+    <!-- Dynamic tokens (overridden in -v31 and -v34) -->
+    <color name="bg">#FFF0EEE9</color>
     <color name="card">#FFFFFFFF</color>
-    <color name="hero">#FFCBDCFF</color>
-    <color name="field">#FFFFFFFF</color>
-    <color name="tonal">#FFE1E9FB</color>
-    <color name="notice">#FFE1E9FB</color>
-    <color name="icon_btn">#FFFFFFFF</color>
+    <color name="tonal">#FFE3E3DC</color>
+    <color name="on_tonal">#FF51524D</color>
+    <color name="text">#FF32332F</color>
+    <color name="text2">#FF5F5F5B</color>
+    <color name="accent">#FF5B6055</color>
+    <color name="on_accent">#FFF6F9EB</color>
+    <color name="outline">#FF7B7B76</color>
+    <color name="line">#FFB3B2AD</color>
+    <color name="bubble_rim">#FFFFFFFF</color>
+    <!-- Dynamic from Android 14 only (overridden in -v34) -->
+    <color name="warn">#FF9E422C</color>
 
-    <!-- Text -->
-    <color name="text">#FF12172A</color>
-    <color name="text2">#FF545C70</color>
-    <color name="text3">#FF6C7487</color>
-    <color name="on_hero">#FF0A1E4A</color>
-    <color name="on_hero2">#FF3A5080</color>
+    <!-- Fixed tokens: signals that must not change with the wallpaper -->
+    <color name="amber">#FF855300</color>
+    <color name="rec">#FFDE3730</color>
+    <color name="on_rec">#FFFFFFFF</color>
+    <color name="badge">#F01B1C19</color>
 
-    <!-- Accent and controls -->
-    <color name="accent">#FF1746C7</color>
-    <color name="btn">#FF1746C7</color>
-    <color name="on_btn">#FFFFFFFF</color>
-    <color name="switch_on">#FF1746C7</color>
-    <color name="track_off">#FFB3BACA</color>
-    <color name="field_stroke">#FFC5CCDA</color>
-    <color name="ripple">#1F1746C7</color>
-
-    <!-- Week chart -->
-    <color name="bar_today">#FF1746C7</color>
-    <color name="bar_past">#FF8DB0F5</color>
-    <color name="chart_label">#FF3A5080</color>
-    <color name="chart_value">#FF0A1E4A</color>
-
-    <!-- Status -->
-    <color name="ok">#FF177245</color>
-    <color name="warn">#FFB3261E</color>
-    <color name="amber">#FF8F5200</color>
-
-    <!-- Bubble and launcher icon -->
-    <color name="bubble">#FF1746C7</color>
-    <color name="brand">#FF1746C7</color>
+    <!-- Launcher icon (the launcher caches it, so it stays static) -->
+    <color name="icon_bg">#FF151513</color>
+    <color name="icon_chip">#FFC4C8BA</color>
+    <color name="icon_glyph">#FF3D4237</color>
 </resources>

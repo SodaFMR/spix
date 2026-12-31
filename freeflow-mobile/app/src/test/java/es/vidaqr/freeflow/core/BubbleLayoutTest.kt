@@ -36,6 +36,14 @@ class BubbleLayoutTest {
         assertSame(Ime.Covered, ImeWindows.find(listOf(shade, ime, app)))
     }
 
+    @Test fun shadeListedAloneStillCoversKeyboard() {
+        val shade = Window(TYPE_SYSTEM, Box(0, 0, 1080, 2400), focused = true, active = true)
+        assertSame(Ime.Covered, ImeWindows.find(listOf(shade)))
+        // In front of an app that shows no keyboard (power menu), the keyboard is closed.
+        assertSame(Ime.None, ImeWindows.find(listOf(shade, app)))
+        assertSame(Ime.None, ImeWindows.find(listOf(statusBar, navBar)))
+    }
+
     @Test fun inlineReplyKeyboardAboveShadeIsVisible() {
         val shade = Window(TYPE_SYSTEM, Box(0, 0, 1080, 2400), focused = true, active = true)
         assertTrue(ImeWindows.find(listOf(ime, shade)) is Ime.Visible)
@@ -58,6 +66,14 @@ class BubbleLayoutTest {
         assertEquals(1500 - 150 - 40, cy)
         val (lx, _) = BubbleLayout.center(keyboard, screen, 40, 10, 150, right = false, rtl = false)
         assertEquals(50, lx)
+    }
+
+    @Test fun slidingKeyboardIsPlacedWhereItWillRest() {
+        val rest = Box(0, 1560, 1080, 2400)
+        assertEquals(rest, BubbleLayout.atRest(Box(0, 2370, 1080, 3210), 2400))
+        assertEquals(rest, BubbleLayout.atRest(rest, 2400))
+        val floating = Box(100, 1200, 700, 1700)
+        assertEquals(floating, BubbleLayout.atRest(floating, Int.MAX_VALUE))
     }
 
     @Test fun followsFloatingKeyboardCorner() {
@@ -87,7 +103,7 @@ class BubbleLayoutTest {
         val extract = Box(0, 0, 2340, 1080)
         val (cx, cy) = BubbleLayout.center(extract, land, 40, 10, 150, right = true, rtl = false)
         assertEquals(50, cx) // leading edge, away from "Done"
-        assertEquals(50, cy)
+        assertEquals(280, cy) // under the first lines of the text, above the keys
         val (rx, _) = BubbleLayout.center(extract, land, 40, 10, 150, right = false, rtl = true)
         assertEquals(2340 - 50, rx)
     }
