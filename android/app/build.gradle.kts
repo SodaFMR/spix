@@ -20,8 +20,8 @@ android {
         applicationId = "es.vidaqr.freeflow"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.8.1"
+        versionCode = 10
+        versionName = "0.9.0"
     }
 
     // The colours to choose from, apart from the rest because there are many folders. See palettes.py.
