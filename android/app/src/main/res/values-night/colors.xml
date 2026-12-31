@@ -12,7 +12,6 @@
     <color name="on_accent">#FF3D4237</color>
     <color name="outline">#FF757671</color>
     <color name="line">#FF484844</color>
-    <color name="bubble_rim">#FF000000</color>
     <color name="warn">#FFED7F64</color>
     <color name="amber">#FFE9B95C</color>
 </resources>

@@ -12,6 +12,5 @@
     <color name="on_accent">@android:color/system_on_primary_dark</color>             <!-- glyph on active tile -->
     <color name="outline">@android:color/system_outline_dark</color>
     <color name="line">@android:color/system_outline_variant_dark</color>
-    <color name="bubble_rim">@android:color/system_surface_container_lowest_dark</color>
     <color name="warn">@android:color/system_error_dark</color>
 </resources>

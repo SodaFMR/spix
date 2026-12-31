@@ -1,32 +1,36 @@
 package es.vidaqr.freeflow.service
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.util.SparseArray
 import android.view.View
 import es.vidaqr.freeflow.R
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * The floating mic: a drop with volume, lit from the upper left. In the theme colour it is ready, a dark one can't
- * start a dictation now, and a red one is recording. A thin outline of the opposite tone and the shadow keep it
- * visible on any app. The icons are Google's Material Symbols.
+ * The floating mic: a disc of diffused light, like the HiLight on the back of the Pixel 11 Pro. With Gemini's colours it
+ * is ready, recording or transcribing. A plain colour is a result, and grey (light off) can't start a dictation now. The
+ * icons are Google's Material Symbols.
  *
- * The drop is painted once per colour into a bitmap ([Drop]) and copied from there, so the level halo and the spinner
- * don't pay for its gradients.
+ * Each light is painted once into bitmaps ([Light]) and copied from there, turned or grown.
  *
- * Redraw budget: idle = nothing. Recording = at most one redraw per mic level poll (10 Hz). Busy = spinner at
- * ~12 fps with postDelayed (not every vsync, so 120 Hz panels can idle down), only while a request is in flight.
- * A state change is one redraw; results flash for ~1 s. No view property animations (alpha, scale): this view is
- * the root of a window drawn in software, where they change nothing on screen and still redraw every frame.
+ * Redraw budget: idle = nothing. The light turns at 20 fps while recording and at 30 while a request is in flight, with
+ * postDelayed (not every vsync, so 120 Hz panels can idle down). With animations off (battery saver does that too) it
+ * doesn't turn, and recording redraws at most once per mic level poll (10 Hz). Results flash for ~1 s. No view property
+ * animations (alpha, scale): this view is the root of a window drawn in software, where they change nothing on screen and
+ * still redraw every frame.
  *
- * The window only grows (by [padPx] on each side) while recording, for the level halo and the cancel badge, so the
+ * The window only grows (by [padPx] on each side) while recording, for the bloom and the cancel badge, so the
  * transparent margin doesn't swallow taps meant for the app below the rest of the time.
  */
 @SuppressLint("ViewConstructor") // created in code only, never inflated
@@ -40,7 +44,7 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
     private val density = resources.displayMetrics.density
 
     private val padPx: Int = (22 * density).toInt()
-    /** Room for the shadow, and at least a 48 dp touch target for the small size. */
+    /** Room for the bloom, and at least a 48 dp touch target for the small size. */
     private val compactPadPx: Int = maxOf((6 * density).toInt(), ((48 * density).toInt() - diameterPx) / 2)
 
     /** Current window size for [state]. */
@@ -50,26 +54,28 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
         set(value) {
             if (field == value) return
             field = value
-            smoothedLevel = 0f
+            level = 0f
+            shownLevel = 0f
             feedback = Feedback.NONE
             removeCallbacks(clearFeedback)
-            if (value == State.BUSY) startSpinner() else stopSpinner()
+            if (value == State.IDLE) stopTurning() else startTurning()
             describe()
             requestLayout()
             invalidate()
         }
 
-    /** Mic level 0..1 while recording. Fast attack, slower release, so the halo breathes instead of flickering. */
-    var level: Float
-        get() = smoothedLevel
+    /** Mic level 0..1 while recording: the bloom grows with it. */
+    var level: Float = 0f
         set(value) {
-            val target = value.coerceIn(0f, 1f)
-            val v = if (target >= smoothedLevel) target else smoothedLevel * 0.6f + target * 0.4f
-            if (kotlin.math.abs(v - smoothedLevel) < 0.02f) return
-            smoothedLevel = v
+            field = value.coerceIn(0f, 1f)
+            if (turning || state != State.RECORDING) return
+            // No frames to ease it: fast attack, slower release, so the bloom breathes instead of flickering.
+            val v = if (field >= shownLevel) field else shownLevel * 0.6f + field * 0.4f
+            if (abs(v - shownLevel) < 0.02f) return
+            shownLevel = v
             invalidate()
         }
-    private var smoothedLevel = 0f
+    private var shownLevel = 0f
 
     /** Which side the cancel badge sits on (towards the screen centre). */
     var badgeOnLeft: Boolean = true
@@ -97,39 +103,32 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
 
     // ---- Colours and paints (allocated once) ----------------------------------------------------------------
 
-    private val accent = context.getColor(R.color.accent)
-    private val onAccent = context.getColor(R.color.on_accent)
-    private val surface = context.getColor(R.color.card)
-    private val readyRim = context.getColor(R.color.bubble_rim)
-    private val amber = context.getColor(R.color.amber)
-    private val warn = context.getColor(R.color.warn)
-    private val rec = context.getColor(R.color.rec)
-    private val onRec = context.getColor(R.color.on_rec)
-    private val badge = context.getColor(R.color.badge)
-
+    private val radius = diameterPx / 2f
+    private val gemini = Light(radius)
+    private val plain = Light(radius)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+    /** Darkens the light behind a white icon, which otherwise gets lost where the warm colours reach the centre. */
+    private val shade = Paint().apply {
+        shader = RadialGradient(0f, 0f, radius * SHADE_REACH, intArrayOf(SHADE, fade(SHADE, 0.82f), fade(SHADE, 0f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
     }
-    private val glyphWidth = diameterPx * 0.075f
-
-    private val main = Drop(diameterPx / 2f, density)
-    private val small = Drop(BADGE_DP * density, density)
-    private val dot = Drop(diameterPx * 0.13f, density)
     private val icons = SparseArray<Drawable>()
 
-    private val rect = RectF()
-    private var spinnerAngle = 0f
-    private var spinning = false
-    private val spinnerTick = object : Runnable {
+    private var angle = REST_ANGLE
+    private var turning = false
+    private var lastFrame = 0L
+    private val turn = object : Runnable {
         override fun run() {
-            if (!spinning) return
-            spinnerAngle = (spinnerAngle + 30f) % 360f
+            if (!turning) return
+            val now = SystemClock.uptimeMillis()
+            val seconds = minOf(now - lastFrame, 100L) / 1000f
+            lastFrame = now
+            shownLevel += (level - shownLevel) * (if (level > shownLevel) 0.6f else 0.25f)
+            angle = (angle + seconds * if (state == State.BUSY) BUSY_SPEED else REC_SPEED + shownLevel * VOICE_SPEED) % 360f
             invalidate()
-            postDelayed(this, SPINNER_FRAME_MS)
+            postDelayed(this, frameMs)
         }
     }
+    private val frameMs get() = if (state == State.BUSY) BUSY_FRAME_MS else REC_FRAME_MS
 
     init {
         isSoundEffectsEnabled = false
@@ -145,7 +144,6 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
 
     private val cx get() = width / 2f
     private val cy get() = height / 2f
-    private val radius = diameterPx / 2f
 
     // ---- Cancel badge: outside the disc, so a tap on the disc always stops and never discards -----------------
 
@@ -159,57 +157,53 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
     // ---- Drawing ----------------------------------------------------------------------------------------------
 
     override fun onDraw(canvas: Canvas) {
+        val rest = radius + compactPadPx
         when {
-            state == State.RECORDING -> drawRecording(canvas)
-            state == State.BUSY -> {
-                main.draw(canvas, cx, cy, surface, accent)
-                val r = radius * 0.46f
-                rect.set(cx - r, cy - r, cx + r, cy + r)
-                canvas.drawCircle(cx, cy, r, stroke(fade(accent, 0.22f)))
-                canvas.drawArc(rect, spinnerAngle, 100f, false, stroke(accent))
+            state == State.RECORDING -> {
+                gemini.draw(canvas, cx, cy, Light.GEMINI, angle, radius + padPx * (0.45f + 0.55f * shownLevel))
+                shadedIcon(canvas, R.drawable.ic_stop)
+                fill.color = BADGE_EDGE
+                canvas.drawCircle(badgeCx, badgeCy, 13 * density, fill)
+                fill.color = BADGE
+                canvas.drawCircle(badgeCx, badgeCy, 12 * density, fill)
+                icon(canvas, R.drawable.ic_close, Color.WHITE, badgeCx, badgeCy, 16 * density)
             }
+            state == State.BUSY -> gemini.draw(canvas, cx, cy, Light.GEMINI, angle, rest)
             feedback == Feedback.DONE -> {
-                main.draw(canvas, cx, cy, accent, readyRim)
-                icon(canvas, R.drawable.ic_check, onAccent)
+                plain.draw(canvas, cx, cy, Light.TEAL, reach = rest)
+                icon(canvas, R.drawable.ic_check, INK)
             }
-            feedback != Feedback.NONE -> {
-                val c = if (feedback == Feedback.WARN) amber else warn
-                main.draw(canvas, cx, cy, surface, c)
-                icon(canvas, R.drawable.ic_alert, c)
+            feedback == Feedback.WARN -> {
+                plain.draw(canvas, cx, cy, Light.YELLOW, reach = rest)
+                icon(canvas, R.drawable.ic_alert, INK)
+            }
+            feedback == Feedback.ERROR -> {
+                plain.draw(canvas, cx, cy, Light.PINK, reach = rest)
+                icon(canvas, R.drawable.ic_alert, Color.WHITE)
             }
             needsSetup -> {
-                main.draw(canvas, cx, cy, surface, accent)
-                icon(canvas, R.drawable.ic_mic, accent)
-                dot.draw(canvas, cx + radius * 0.70f, cy - radius * 0.70f, amber, surface)
+                plain.draw(canvas, cx, cy, Light.OFF)
+                icon(canvas, R.drawable.ic_mic, Color.WHITE)
+                fill.color = DOT
+                canvas.drawCircle(cx + radius * 0.70f, cy - radius * 0.70f, diameterPx * 0.13f, fill)
             }
             else -> {
-                main.draw(canvas, cx, cy, accent, readyRim)
-                icon(canvas, R.drawable.ic_mic, onAccent)
+                gemini.draw(canvas, cx, cy, Light.GEMINI, REST_ANGLE, rest)
+                shadedIcon(canvas, R.drawable.ic_mic)
             }
         }
     }
 
-    private fun stroke(color: Int) = line.apply { this.color = color; strokeWidth = glyphWidth }
-
-    private fun drawRecording(canvas: Canvas) {
-        if (level > 0f) {
-            fill.color = fade(rec, 0.28f)
-            canvas.drawCircle(cx, cy, radius + 4 * density + level * (padPx - 6 * density), fill)
-        }
-        main.draw(canvas, cx, cy, rec, onRec)
-        icon(canvas, R.drawable.ic_stop, onRec)
-        small.draw(canvas, badgeCx, badgeCy, badge, onRec)
-        icon(canvas, R.drawable.ic_close, onRec, badgeCx, badgeCy, 16 * density)
+    private fun shadedIcon(canvas: Canvas, id: Int) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.drawCircle(0f, 0f, radius * SHADE_REACH, shade)
+        canvas.restore()
+        icon(canvas, id, Color.WHITE)
     }
 
-    /** An icon that sits in the drop: its edge catches the light, or throws a shadow, half a point below. */
     private fun icon(canvas: Canvas, id: Int, color: Int, x: Float = cx, y: Float = cy, size: Float = diameterPx * 0.56f) {
         val d = icons[id] ?: context.getDrawable(id)!!.mutate().also { icons.put(id, it) }
-        val light = Color.luminance(color) > 0.4f
-        val drop = 0.7f * density
-        d.setTint(if (light) 0x59000000 else 0x73FFFFFF)
-        at(d, x, y + drop, size)
-        d.draw(canvas)
         d.setTint(color)
         at(d, x, y, size)
         d.draw(canvas)
@@ -244,26 +238,43 @@ class BubbleView(context: Context, val diameterPx: Int) : View(context) {
         )
     }
 
-    private fun startSpinner() {
-        if (spinning) return
-        spinning = true
-        postDelayed(spinnerTick, SPINNER_FRAME_MS)
+    private fun startTurning() {
+        if (turning || !ValueAnimator.areAnimatorsEnabled()) return
+        turning = true
+        lastFrame = SystemClock.uptimeMillis()
+        postDelayed(turn, frameMs)
     }
 
-    private fun stopSpinner() {
-        spinning = false
-        removeCallbacks(spinnerTick)
+    private fun stopTurning() {
+        turning = false
+        angle = REST_ANGLE
+        removeCallbacks(turn)
     }
 
     override fun onDetachedFromWindow() {
-        stopSpinner()
+        stopTurning()
         removeCallbacks(clearFeedback)
         super.onDetachedFromWindow()
     }
 
     companion object {
-        private const val SPINNER_FRAME_MS = 80L
-        private const val BADGE_DP = 13f
+        // Each frame costs the system about four times what the drawing does, so the long state gets fewer.
+        private const val REC_FRAME_MS = 50L
+        private const val BUSY_FRAME_MS = 33L
         private const val FEEDBACK_MS = 1100L
+
+        /** Warm patch at the upper right. */
+        private const val REST_ANGLE = -48f
+        // Degrees per second. Google's own light takes 1.7 s per turn, about 210.
+        private const val REC_SPEED = 110f
+        private const val VOICE_SPEED = 160f
+        private const val BUSY_SPEED = 400f
+
+        private const val SHADE = 0x991B3FC4.toInt()
+        private const val SHADE_REACH = 0.86f
+        private const val INK = 0xFF15201E.toInt()
+        private const val BADGE = 0xFF1B1C19.toInt()
+        private const val BADGE_EDGE = 0xFF5C5D59.toInt()
+        private const val DOT = 0xFFFFC233.toInt()
     }
 }
