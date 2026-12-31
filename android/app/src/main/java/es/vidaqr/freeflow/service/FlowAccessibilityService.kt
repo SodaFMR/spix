@@ -50,6 +50,12 @@ import es.vidaqr.freeflow.R
 import es.vidaqr.freeflow.ui.MainActivity
 import es.vidaqr.freeflow.ui.PermissionActivity
 import es.vidaqr.freeflow.ui.inPalette
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -508,7 +514,47 @@ class FlowAccessibilityService : AccessibilityService() {
     private fun lookInside(): Inside? {
         if (Build.VERSION.SDK_INT < 34 || !imeVisible) return null
         val window = imeWindow ?: return null
-        imeInside?.let { if (it.windowId == window.id && it.keyboard == ime) return it }
+        val keyboard = ime
+        imeInside?.let { if (it.windowId == window.id && it.keyboard == keyboard) return it }
+        return ask({ readInside(window, keyboard) }) { late ->
+            if (late != null && imeWindow?.id == late.windowId) {
+                imeInside = late
+                evaluate()
+            }
+        }?.also { imeInside = it }
+    }
+
+    private val questions = ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, LinkedBlockingQueue())
+    private var asked: Question<*>? = null
+
+    private inner class Question<T>(ask: () -> T?, private val late: (T?) -> Unit) : FutureTask<T?>(ask) {
+        @Volatile var tooLate = false
+        override fun done() {
+            if (tooLate) main.post { if (!destroyed) late(runCatching { get() }.getOrNull()) }
+        }
+    }
+
+    /**
+     * What the keyboard's window has in it is for the keyboard to answer. It takes about a millisecond, but one that is
+     * starting, closing or stuck may take seconds, and nothing here can wait for that. Then it is null, and [late] gets
+     * the answer if it ever comes.
+     */
+    private fun <T> ask(question: () -> T?, late: (T?) -> Unit = {}): T? {
+        if (asked?.isDone == false) return null
+        val q = Question(question, late).also { asked = it }
+        questions.execute(q)
+        return try {
+            q.get(ANSWER_MS, TimeUnit.MILLISECONDS)
+        } catch (e: TimeoutException) {
+            q.tooLate = true
+            if (q.isDone) runCatching { q.get() }.getOrNull() else null
+        } catch (e: ExecutionException) {
+            null
+        }
+    }
+
+    @TargetApi(34)
+    private fun readInside(window: AccessibilityWindowInfo, keyboard: Rect?): Inside? {
         val root = window.root ?: return null
         val r = Rect()
         root.getBoundsInScreen(r)
@@ -518,7 +564,7 @@ class FlowAccessibilityService : AccessibilityService() {
             root.findAccessibilityNodeInfosByViewId(id).firstOrNull()?.getBoundsInWindow(r) ?: return null
             return Box(frame.left + r.left, frame.top + r.top, frame.left + r.right, frame.top + r.bottom).takeIf { !r.isEmpty }
         }
-        return Inside(window.id, ime, frame, find(GBOARD_MIC), find(GBOARD_ROW)).also { imeInside = it }
+        return Inside(window.id, keyboard, frame, find(GBOARD_MIC), find(GBOARD_ROW))
     }
 
     /**
@@ -528,12 +574,20 @@ class FlowAccessibilityService : AccessibilityService() {
     private fun isKeyShown(): Boolean {
         val lp = params ?: return false
         val width = ime?.width() ?: return false
-        val root = imeWindow?.root ?: return false
+        val window = imeWindow ?: return false
+        val x = lp.x
+        val y = lp.y
+        val right = x + lp.width
+        val bottom = y + lp.height
         val r = Rect()
-        return (0 until root.childCount.coerceAtMost(8)).any { i ->
-            root.getChild(i)?.getBoundsInScreen(r) ?: return@any false
-            r.width() < width && r.intersects(lp.x, lp.y, lp.x + lp.width, lp.y + lp.height)
-        }
+        return ask({
+            val root = window.root
+            root != null && (0 until root.childCount.coerceAtMost(8)).any { i ->
+                val child = root.getChild(i) ?: return@any false
+                child.getBoundsInScreen(r)
+                r.width() < width && r.intersects(x, y, right, bottom)
+            }
+        }) == true
     }
 
     /** Room kept around the centre of the button, a little more than its radius. */
@@ -985,6 +1039,7 @@ class FlowAccessibilityService : AccessibilityService() {
         destroyed = true
         if (instance === this) instance = null
         main.removeCallbacksAndMessages(null)
+        questions.shutdown()
         unregisterScreenOff()
         if (::recorder.isInitialized) recorder.cancel()
         if (::settings.isInitialized) settings.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
@@ -1005,6 +1060,7 @@ class FlowAccessibilityService : AccessibilityService() {
         private const val MIC_SIZE_DP = 36
         /** Gboard's own buttons at the ends of its strip. */
         private const val STRIP_INSET_DP = 23
+        private const val ANSWER_MS = 100L
         private const val TYPING_MS = 1500L
         private const val KEY_SHOWN_MS = 300L
         /** In case some keyboard always has something at the bubble's place. */
