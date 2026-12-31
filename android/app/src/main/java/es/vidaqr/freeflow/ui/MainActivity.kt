@@ -21,6 +21,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.core.Brand
 import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.PendingTake
 import es.vidaqr.freeflow.data.SecretStore
@@ -61,6 +62,7 @@ class MainActivity : PaletteActivity() {
             turnOnAccessibility(settings)
         }
         bindUnlock()
+        bindCare()
         findViewById<Button>(R.id.pendingRetry).setOnClickListener { retryPending() }
         findViewById<Button>(R.id.pendingDiscard).setOnClickListener {
             PendingTake(this).clear()
@@ -110,6 +112,7 @@ class MainActivity : PaletteActivity() {
         if (!ready) renderSteps(groq, mic, a11y)
         show(R.id.tryField, ready)
         show(R.id.bubbleOffCard, bubbleOff)
+        renderCare(ready, a11y)
         renderPending(pending)
         val items = renderHistory(ready)
         findViewById<View>(R.id.tryField).isActivated = calm && items == 0 && settings.keepHistory
@@ -142,8 +145,19 @@ class MainActivity : PaletteActivity() {
 
     /** The way round Android's block on apps that don't come from a store. See [unlockStep]. */
     private fun bindUnlock() {
-        val list = findViewById<LinearLayout>(R.id.unlockSteps)
-        resources.getStringArray(R.array.unlock_steps).forEachIndexed { i, text ->
+        fillGuide(R.id.unlockSteps, R.array.unlock_steps)
+        show(R.id.unlockOtherBrands, brand != Brand.GOOGLE)
+        findViewById<TextView>(R.id.unlockOtherBrands).text =
+            serviceGroup()?.let { getString(R.string.unlock_this_brand, getString(it)) } ?: getString(R.string.unlock_other_brands)
+        findViewById<View>(R.id.openAppInfo).setOnClickListener {
+            settings.a11yStep = Settings.A11Y_INFO
+            openAppInfo()
+        }
+    }
+
+    private fun fillGuide(id: Int, steps: Int) {
+        val list = findViewById<LinearLayout>(id)
+        resources.getStringArray(steps).forEachIndexed { i, text ->
             val row = layoutInflater.inflate(R.layout.row_guide, list, false)
             row.findViewById<TextView>(R.id.guideNumber).apply {
                 setText("%d".format(i + 1))
@@ -153,11 +167,24 @@ class MainActivity : PaletteActivity() {
             row.findViewById<TextView>(R.id.guideText).text = text
             list.addView(row)
         }
-        show(R.id.unlockOtherBrands, !Build.MANUFACTURER.equals("Google", ignoreCase = true))
-        findViewById<View>(R.id.openAppInfo).setOnClickListener {
-            settings.a11yStep = Settings.A11Y_INFO
-            openAppInfo()
+    }
+
+    /** What keeps the makers that close apps from closing this one. */
+    private fun bindCare() {
+        fillGuide(R.id.careSteps, careSteps())
+        findViewById<View>(R.id.careInfo).setOnClickListener { openAppInfo() }
+        findViewById<View>(R.id.careDone).setOnClickListener {
+            settings.careSeen = true
+            render()
         }
+    }
+
+    /** Once, when all is set up, and again if the service had been running and is off, which may be the phone's doing. */
+    private fun renderCare(ready: Boolean, a11y: Boolean) {
+        val again = brand != Brand.GOOGLE && !a11y && settings.a11yStep == Settings.A11Y_DONE
+        show(R.id.careCard, again || (ready && brand.closesApps && !settings.careSeen))
+        show(R.id.careDone, !again)
+        findViewById<Button>(R.id.careInfo).emphasize(!again)
     }
 
     private fun renderUnlock(step: Int) {

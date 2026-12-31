@@ -15,6 +15,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.Toast
 import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.core.Brand
 import es.vidaqr.freeflow.data.Settings as AppSettings
 import es.vidaqr.freeflow.service.FlowAccessibilityService
 
@@ -79,7 +80,29 @@ private fun Activity.openAccessibilitySettings(settings: AppSettings) {
             .putExtra(ROW_KEY, me)
             .putExtra(":settings:show_fragment_args", Bundle().apply { putString(ROW_KEY, me) }),
     )
-    Toast.makeText(this, getString(R.string.disclosure_next, getString(R.string.a11y_label)), Toast.LENGTH_LONG).show()
+    val name = getString(R.string.a11y_label)
+    val hint = serviceGroup()?.let { getString(R.string.disclosure_next_in, getString(it), name) } ?: getString(R.string.disclosure_next, name)
+    Toast.makeText(this, hint, Toast.LENGTH_LONG).show()
+}
+
+val brand = Brand.of(Build.MANUFACTURER, Build.BRAND)
+
+/** Where this phone's accessibility settings keep the services of apps; null if they are in the first list, as in Android's own. */
+fun serviceGroup(): Int? = when (brand) {
+    Brand.SAMSUNG -> R.string.group_installed_apps
+    Brand.XIAOMI, Brand.OPPO -> R.string.group_downloaded_apps
+    Brand.HONOR -> R.string.group_installed_services
+    else -> null
+}
+
+/** What to change so that this phone doesn't close Spix. */
+fun careSteps(): Int = when (brand) {
+    Brand.SAMSUNG -> R.array.care_samsung
+    Brand.XIAOMI -> R.array.care_xiaomi
+    Brand.HONOR -> R.array.care_honor
+    Brand.OPPO -> R.array.care_oppo
+    Brand.VIVO -> R.array.care_vivo
+    else -> R.array.care_other
 }
 
 private const val ROW_KEY = ":settings:fragment_args_key"

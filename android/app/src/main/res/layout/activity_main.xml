@@ -164,8 +164,7 @@
                     <TextView
                         android:id="@+id/unlockOtherBrands"
                         style="@style/Caption"
-                        android:layout_marginTop="14dp"
-                        android:text="@string/unlock_other_brands" />
+                        android:layout_marginTop="14dp" />
 
                     <Button
                         android:id="@+id/openAppInfo"
@@ -173,6 +172,45 @@
                         android:layout_gravity="end"
                         android:layout_marginTop="12dp"
                         android:text="@string/action_app_info" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/careCard"
+                style="@style/Card"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="@string/care_title" />
+
+                <TextView
+                    style="@style/Caption"
+                    android:text="@string/care_body" />
+
+                <LinearLayout
+                    android:id="@+id/careSteps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- At the start: with the keyboard open, the bubble sits over the end of this row. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/careInfo"
+                        style="@style/BtnFilled"
+                        android:text="@string/action_app_info" />
+
+                    <Button
+                        android:id="@+id/careDone"
+                        style="@style/Btn"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/action_done" />
                 </LinearLayout>
             </LinearLayout>
 

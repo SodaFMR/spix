@@ -429,6 +429,20 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/care"
+                style="@style/CellSingle"
+                android:layout_marginTop="16dp">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/care_row" />
+
+                <TextView
+                    style="@style/Caption"
+                    android:text="@string/care_hint" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/update"
                 style="@style/CellSingle"
                 android:layout_marginTop="16dp">

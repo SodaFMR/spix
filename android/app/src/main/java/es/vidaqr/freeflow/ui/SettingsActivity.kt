@@ -18,6 +18,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.core.Brand
 import es.vidaqr.freeflow.core.ModelOptions
 import es.vidaqr.freeflow.core.Palette
 import es.vidaqr.freeflow.data.History
@@ -51,6 +52,7 @@ class SettingsActivity : PaletteActivity() {
         bindBubble()
         bindHistory()
         bindMore()
+        bindCare()
         bindUpdate()
         findViewById<TextView>(R.id.version).text =
             getString(R.string.version, packageManager.getPackageInfo(packageName, 0).versionName)
@@ -292,6 +294,21 @@ class SettingsActivity : PaletteActivity() {
             toast(R.string.service_turned_off)
             // disableSelf() unbinds asynchronously: don't wait for the system setting to catch up.
             renderService(forceOff = true)
+        }
+    }
+
+    /** Google's phones don't close the bubble. */
+    private fun bindCare() {
+        val row = findViewById<View>(R.id.care)
+        row.visibility = if (brand == Brand.GOOGLE) View.GONE else View.VISIBLE
+        row.setOnClickListener {
+            val steps = labels(careSteps()).mapIndexed { i, step -> "%d. %s".format(i + 1, step) }.joinToString("\n")
+            AlertDialog.Builder(this)
+                .setTitle(R.string.care_title)
+                .setMessage(listOf(getString(R.string.care_body), steps, getString(R.string.care_last)).joinToString("\n\n"))
+                .setPositiveButton(R.string.action_app_info) { _, _ -> openAppInfo() }
+                .setNegativeButton(R.string.close, null)
+                .show()
         }
     }
 

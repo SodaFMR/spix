@@ -38,7 +38,43 @@
         <item>Come back here, tap “Turn on” again, open “Spix dictation bubble” and turn on the switch.</item>
     </string-array>
     <string name="unlock_other_brands">The names change with the brand of the phone. The list may be under “Downloaded apps”, “Installed apps” or “Installed services”, and the option in step 2 may be at the end of the screen.</string>
+    <string name="unlock_this_brand">On this phone, the service is usually under “%1$s”. The option in step 2 may be at the end of the screen.</string>
+    <string name="group_installed_apps">Installed apps</string>
+    <string name="group_downloaded_apps">Downloaded apps</string>
+    <string name="group_installed_services">Installed services</string>
     <string name="action_app_info">Open Spix’s app info</string>
+    <!-- Phones that close the apps that are not in use. The quoted names are those of each maker. -->
+    <string name="care_title">Keep the phone from closing Spix</string>
+    <string name="care_body">To save battery, this phone may close the apps that are not in use. If it closes Spix, the bubble may stop appearing. The names change with the version of Android.</string>
+    <string name="care_row">If the bubble stops appearing</string>
+    <string name="care_hint">What to change so that the phone does not close Spix</string>
+    <string name="care_last">If it still does not appear, turn the accessibility service off and on again.</string>
+    <string name="action_done">Done</string>
+    <string-array name="care_samsung">
+        <item>Open Spix’s app info, tap “Battery” and choose “Unrestricted”.</item>
+        <item>In Settings, “Battery”, “Background usage limits”, check that Spix is not among the sleeping apps.</item>
+    </string-array>
+    <string-array name="care_xiaomi">
+        <item>Open Spix’s app info and turn on “Autostart”. In recent versions it is under “Permissions”, with the name “Background autostart”.</item>
+        <item>In the app info, tap “Battery saver” and choose “No restrictions”.</item>
+        <item>In the recent apps, hold the Spix window and tap the padlock.</item>
+    </string-array>
+    <string-array name="care_honor">
+        <item>In Settings, “Battery”, “App launch”, turn off the switch next to Spix, so that you manage it yourself.</item>
+        <item>In the message that appears, turn on the three switches and accept.</item>
+    </string-array>
+    <string-array name="care_oppo">
+        <item>Open Spix’s app info, tap “Battery usage” and turn on “Allow background activity” and “Allow auto launch”.</item>
+        <item>In the recent apps, tap the menu of the Spix window and choose “Lock”.</item>
+    </string-array>
+    <string-array name="care_vivo">
+        <item>In Settings, “Battery”, allow Spix a high power consumption in the background.</item>
+        <item>In the settings for apps, look for “Autostart” and turn it on for Spix.</item>
+    </string-array>
+    <string-array name="care_other">
+        <item>Open Spix’s app info and tap “Battery” or “App battery usage”.</item>
+        <item>Choose “Unrestricted”.</item>
+    </string-array>
 
     <string name="history_title">History</string>
     <string name="history_empty_title">No dictations yet</string>
@@ -181,6 +217,7 @@
     <string name="step_pending">Pending</string>
     <string name="service_turned_off">Accessibility service turned off</string>
     <string name="disclosure_next">In the list, turn on “%1$s”</string>
+    <string name="disclosure_next_in">Open “%1$s” and turn on “%2$s”</string>
 
     <!-- Same order as Settings.LANGUAGES -->
     <string-array name="languages">

@@ -37,7 +37,43 @@
         <item>Vuelve aquí, toca «Activar» otra vez, entra en «Burbuja de dictado de Spix» y enciende el interruptor.</item>
     </string-array>
     <string name="unlock_other_brands">Los nombres cambian según la marca del móvil. La lista puede estar en «Aplicaciones descargadas», «Aplicaciones instaladas» o «Servicios instalados», y la opción del paso 2 puede salir al final de la pantalla.</string>
+    <string name="unlock_this_brand">En este móvil, el servicio suele estar en «%1$s». La opción del paso 2 puede salir al final de la pantalla.</string>
+    <string name="group_installed_apps">Aplicaciones instaladas</string>
+    <string name="group_downloaded_apps">Aplicaciones descargadas</string>
+    <string name="group_installed_services">Servicios instalados</string>
     <string name="action_app_info">Abrir la información de Spix</string>
+    <!-- Móviles que cierran las aplicaciones que no se usan. Los nombres entre comillas son los de cada fabricante. -->
+    <string name="care_title">Evita que el móvil cierre Spix</string>
+    <string name="care_body">Para ahorrar batería, este móvil puede cerrar las aplicaciones que no se usan. Si cierra Spix, la burbuja puede dejar de salir. Los nombres cambian según la versión de Android.</string>
+    <string name="care_row">Si la burbuja deja de salir</string>
+    <string name="care_hint">Qué cambiar para que el móvil no cierre Spix</string>
+    <string name="care_last">Si sigue sin salir, apaga el servicio de accesibilidad y vuelve a encenderlo.</string>
+    <string name="action_done">Hecho</string>
+    <string-array name="care_samsung">
+        <item>Abre la información de Spix, toca «Batería» y elige «Sin restricciones».</item>
+        <item>En Ajustes, «Batería», «Límites de uso en segundo plano», comprueba que Spix no está entre las aplicaciones en suspensión.</item>
+    </string-array>
+    <string-array name="care_xiaomi">
+        <item>Abre la información de Spix y activa «Inicio automático». En las versiones recientes está en «Permisos», con el nombre «Autoinicio en segundo plano».</item>
+        <item>En la información de Spix, toca «Ahorro de batería» y elige «Sin restricciones».</item>
+        <item>En las aplicaciones recientes, mantén pulsada la ventana de Spix y toca el candado.</item>
+    </string-array>
+    <string-array name="care_honor">
+        <item>En Ajustes, «Batería», «Inicio de aplicaciones», apaga el interruptor de Spix para gestionarlo tú.</item>
+        <item>En el mensaje que sale, enciende los tres interruptores y acepta.</item>
+    </string-array>
+    <string-array name="care_oppo">
+        <item>Abre la información de Spix, toca «Uso de la batería» y activa «Permitir actividad en segundo plano» y «Permitir inicio automático».</item>
+        <item>En las aplicaciones recientes, toca el menú de la ventana de Spix y elige «Bloquear».</item>
+    </string-array>
+    <string-array name="care_vivo">
+        <item>En Ajustes, «Batería», permite a Spix un consumo alto en segundo plano.</item>
+        <item>En los ajustes de las aplicaciones, busca «Inicio automático» y actívalo para Spix.</item>
+    </string-array>
+    <string-array name="care_other">
+        <item>Abre la información de Spix y toca «Batería» o «Uso de batería de la aplicación».</item>
+        <item>Elige «Sin restricciones».</item>
+    </string-array>
 
     <string name="history_title">Historial</string>
     <string name="history_empty_title">Aún no hay dictados</string>
@@ -179,6 +215,7 @@
     <string name="step_pending">Pendiente</string>
     <string name="service_turned_off">Servicio de accesibilidad apagado</string>
     <string name="disclosure_next">En la lista, activa «%1$s»</string>
+    <string name="disclosure_next_in">Abre «%1$s» y activa «%2$s»</string>
 
     <!-- Same order as Settings.LANGUAGES -->
     <string-array name="languages">

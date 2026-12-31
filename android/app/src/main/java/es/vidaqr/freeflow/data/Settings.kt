@@ -96,6 +96,11 @@ class Settings(context: Context) {
         get() = prefs.getInt("a11y_step", A11Y_NONE)
         set(v) = prefs.edit().putInt("a11y_step", v).apply()
 
+    /** The person has seen how to keep the phone from closing Spix. */
+    var careSeen: Boolean
+        get() = prefs.getBoolean("care_seen", false)
+        set(v) = prefs.edit().putBoolean("care_seen", v).apply()
+
     var maxRecordingSec: Int
         get() = prefs.getInt("max_recording_sec", 120)
         set(v) = prefs.edit().putInt("max_recording_sec", v).apply()
