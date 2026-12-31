@@ -5,13 +5,17 @@ import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Toast
 import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.data.Settings as AppSettings
 import es.vidaqr.freeflow.service.FlowAccessibilityService
 
 /**
@@ -53,19 +57,54 @@ fun isAccessibilityServiceEnabled(context: Context): Boolean {
 }
 
 /**
- * Prominent disclosure before sending the user to the accessibility settings (Play policy and plain honesty:
- * say what the service can see before asking for it).
+ * Sends the person to the accessibility settings. The first time, after a prominent disclosure (Play policy and plain
+ * honesty: say what the service can see before asking for it).
  */
-fun Activity.showAccessibilityDisclosure() {
+fun Activity.turnOnAccessibility(settings: AppSettings) {
+    if (settings.a11yStep != AppSettings.A11Y_NONE) return openAccessibilitySettings(settings)
     AlertDialog.Builder(this)
         .setTitle(R.string.disclosure_title)
         .setMessage(R.string.disclosure_body)
-        .setPositiveButton(R.string.disclosure_accept) { _, _ ->
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, getString(R.string.disclosure_next, getString(R.string.a11y_label)), Toast.LENGTH_LONG).show()
-        }
+        .setPositiveButton(R.string.disclosure_accept) { _, _ -> openAccessibilitySettings(settings) }
         .setNegativeButton(R.string.cancel, null)
         .show()
+}
+
+private fun Activity.openAccessibilitySettings(settings: AppSettings) {
+    if (settings.a11yStep != AppSettings.A11Y_DONE) settings.a11yStep = AppSettings.A11Y_TRIED
+    val me = ComponentName(this, FlowAccessibilityService::class.java).flattenToString()
+    // Android's own settings app scrolls to the row with this key and highlights it. Others ignore the extras.
+    startActivity(
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .putExtra(ROW_KEY, me)
+            .putExtra(":settings:show_fragment_args", Bundle().apply { putString(ROW_KEY, me) }),
+    )
+    Toast.makeText(this, getString(R.string.disclosure_next, getString(R.string.a11y_label)), Toast.LENGTH_LONG).show()
+}
+
+private const val ROW_KEY = ":settings:fragment_args_key"
+
+fun Activity.openAppInfo() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+/**
+ * Android 13+ blocks the accessibility service of an app installed from a file. The person has to try to turn it on,
+ * be refused, and then choose "Allow restricted settings" in the app info page, which only offers it after the refusal.
+ * An app can't read how far that has got, so this goes by where the install came from and by what the person did last.
+ *
+ * @return which of R.array.unlock_steps comes next (0, 1 or 2), or -1 if there is nothing to unlock.
+ */
+fun unlockStep(context: Context, settings: AppSettings): Int {
+    if (Build.VERSION.SDK_INT < 33) return -1
+    val source = runCatching { context.packageManager.getInstallSourceInfo(context.packageName).packageSource }
+        .getOrDefault(PackageInstaller.PACKAGE_SOURCE_UNSPECIFIED)
+    val fromFile = source == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE || source == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
+    return when (settings.a11yStep) {
+        AppSettings.A11Y_DONE -> -1
+        AppSettings.A11Y_NONE -> if (fromFile) 0 else -1
+        AppSettings.A11Y_TRIED -> if (source == PackageInstaller.PACKAGE_SOURCE_STORE) -1 else 1
+        else -> 2
+    }
 }
 
 /** Spoken state ("done"/"pending") for TalkBack on Android 11+; older versions just read the labels. */

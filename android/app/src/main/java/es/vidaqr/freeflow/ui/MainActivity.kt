@@ -8,12 +8,10 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
-import android.provider.Settings as SystemSettings
 import android.text.format.DateUtils
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -61,8 +59,9 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
         }
         setupStep(R.id.stepA11y, 2, R.drawable.ic_accessibility, R.string.step_a11y, R.string.step_a11y_hint, R.string.action_enable) {
-            showAccessibilityDisclosure()
+            turnOnAccessibility(settings)
         }
+        bindUnlock()
         findViewById<Button>(R.id.pendingRetry).setOnClickListener { retryPending() }
         findViewById<Button>(R.id.pendingDiscard).setOnClickListener {
             PendingTake(this).clear()
@@ -142,9 +141,50 @@ class MainActivity : Activity() {
         }
     }
 
+    /** The way round Android's block on apps that don't come from a store. See [unlockStep]. */
+    private fun bindUnlock() {
+        val list = findViewById<LinearLayout>(R.id.unlockSteps)
+        resources.getStringArray(R.array.unlock_steps).forEachIndexed { i, text ->
+            val row = layoutInflater.inflate(R.layout.row_guide, list, false)
+            row.findViewById<TextView>(R.id.guideNumber).text = "%d".format(i + 1)
+            row.findViewById<TextView>(R.id.guideText).text = text
+            list.addView(row)
+        }
+        show(R.id.unlockOtherBrands, !Build.MANUFACTURER.equals("Google", ignoreCase = true))
+        findViewById<View>(R.id.openAppInfo).setOnClickListener {
+            settings.a11yStep = Settings.A11Y_INFO
+            openAppInfo()
+        }
+    }
+
+    private fun renderUnlock(step: Int) {
+        val list = findViewById<LinearLayout>(R.id.unlockSteps)
+        for (i in 0 until list.childCount) {
+            val row = list.getChildAt(i)
+            val now = i == step
+            row.findViewById<TextView>(R.id.guideNumber).apply {
+                backgroundTintList = ColorStateList.valueOf(getColor(if (now) R.color.accent else R.color.tonal))
+                setTextColor(getColor(if (now) R.color.on_accent else R.color.on_tonal))
+            }
+            row.findViewById<TextView>(R.id.guideText).setTextColor(getColor(if (now) R.color.text else R.color.text2))
+            row.stateDescriptionCompat(getString(if (i < step) R.string.step_done else R.string.step_pending))
+        }
+        findViewById<Button>(R.id.openAppInfo).emphasize(step == 1)
+    }
+
+    /** One filled button on screen: the one that comes next. */
+    private fun Button.emphasize(on: Boolean) {
+        setBackgroundResource(if (on) R.drawable.btn_filled else R.drawable.btn_tonal)
+        setTextColor(getColor(if (on) R.color.on_accent else R.color.on_tonal))
+    }
+
     private fun renderSteps(groq: Boolean, mic: Boolean, a11y: Boolean) {
         val steps = listOf(R.id.stepGroq to groq, R.id.stepMic to mic, R.id.stepA11y to a11y)
         val next = steps.first { !it.second }.first
+        // Not before its turn, unless the person has already run into the block.
+        val unlock = if (!a11y && (next == R.id.stepA11y || settings.a11yStep != Settings.A11Y_NONE)) unlockStep(this, settings) else -1
+        show(R.id.unlock, unlock >= 0)
+        renderUnlock(unlock)
         for ((id, done) in steps) {
             val row = findViewById<View>(id)
             row.findViewById<ImageView>(R.id.stepIcon).apply {
@@ -155,12 +195,10 @@ class MainActivity : Activity() {
             row.findViewById<TextView>(R.id.stepLabel).setTextColor(getColor(if (done) R.color.text2 else R.color.text))
             row.findViewById<Button>(R.id.stepAction).apply {
                 visibility = if (done) View.GONE else View.VISIBLE
-                setBackgroundResource(if (id == next) R.drawable.btn_filled else R.drawable.btn_tonal)
-                setTextColor(getColor(if (id == next) R.color.on_accent else R.color.on_tonal))
+                emphasize(id == next && !(id == R.id.stepA11y && unlock == 1))
             }
             row.stateDescriptionCompat(getString(if (done) R.string.step_done else R.string.step_pending))
         }
-        show(R.id.restrictedHint, !a11y)
     }
 
     // ---- Pending take --------------------------------------------------------------------------------------
@@ -286,7 +324,7 @@ class MainActivity : Activity() {
         val denied = grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED
         if (denied && SystemClock.elapsedRealtime() - micAskedAt < PermissionActivity.NO_PROMPT_MS) {
             // Android answered without showing its prompt: the system settings page is the only way back.
-            startActivity(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            openAppInfo()
         }
         render()
     }

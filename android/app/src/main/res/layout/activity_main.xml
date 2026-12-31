@@ -143,10 +143,37 @@
                     android:id="@+id/stepA11y"
                     layout="@layout/row_step" />
 
-                <TextView
-                    android:id="@+id/restrictedHint"
-                    style="@style/GroupNote"
-                    android:text="@string/restricted_hint" />
+                <LinearLayout
+                    android:id="@+id/unlock"
+                    style="@style/Card">
+
+                    <TextView
+                        style="@style/CellTitle"
+                        android:text="@string/unlock_title" />
+
+                    <TextView
+                        style="@style/Caption"
+                        android:text="@string/unlock_body" />
+
+                    <LinearLayout
+                        android:id="@+id/unlockSteps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/unlockOtherBrands"
+                        style="@style/Caption"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/unlock_other_brands" />
+
+                    <Button
+                        android:id="@+id/openAppInfo"
+                        style="@style/BtnFilled"
+                        android:layout_gravity="end"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/action_app_info" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout

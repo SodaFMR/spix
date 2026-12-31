@@ -48,6 +48,7 @@ class SettingsActivity : Activity() {
         bindBubble()
         bindHistory()
         bindMore()
+        bindUpdate()
         findViewById<TextView>(R.id.version).text =
             getString(R.string.version, packageManager.getPackageInfo(packageName, 0).versionName)
     }
@@ -194,7 +195,10 @@ class SettingsActivity : Activity() {
             settings.bubbleSizeDp = it
         }
         toggle(R.id.haptics, settings.haptics) { settings.haptics = it }
-        findViewById<Button>(R.id.serviceOn).setOnClickListener { showAccessibilityDisclosure() }
+        findViewById<Button>(R.id.serviceOn).setOnClickListener {
+            // The main screen has the steps for when Android blocks it.
+            if (unlockStep(this, settings) >= 0) finish() else turnOnAccessibility(settings)
+        }
     }
 
     /** Service off: offer to turn it on. On: offer to turn it off completely (under "More settings"). */
@@ -244,6 +248,18 @@ class SettingsActivity : Activity() {
             // disableSelf() unbinds asynchronously: don't wait for the system setting to catch up.
             renderService(forceOff = true)
         }
+    }
+
+    /** Updating from the browser runs into the same Play Protect block as the first install. */
+    private fun bindUpdate() = findViewById<View>(R.id.update).setOnClickListener {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_title)
+            .setMessage(R.string.update_body)
+            .setPositiveButton(R.string.action_see_latest) { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SodaFMR/spix/releases/latest")))
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     // ---- Helpers -------------------------------------------------------------------------------------------

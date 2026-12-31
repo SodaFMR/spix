@@ -124,6 +124,7 @@ class FlowAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         settings = Settings(this)
+        settings.a11yStep = Settings.A11Y_DONE
         wm = getSystemService(WindowManager::class.java)
         recorder = Recorder(this)
         if (Build.VERSION.SDK_INT >= 33) setCacheEnabled(false) // see TextInserter: the node cache subscribes us to everything

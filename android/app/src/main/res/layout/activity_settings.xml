@@ -399,6 +399,20 @@
 
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/update"
+                style="@style/CellSingle"
+                android:layout_marginTop="16dp">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/update_title" />
+
+                <TextView
+                    style="@style/Caption"
+                    android:text="@string/update_hint" />
+            </LinearLayout>
+
             <TextView
                 style="@style/GroupNote"
                 android:layout_marginTop="24dp"

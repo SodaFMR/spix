@@ -80,6 +80,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("prefer_paste", false)
         set(v) = prefs.edit().putBoolean("prefer_paste", v).apply()
 
+    /** How far the person got with the accessibility service; one of the A11Y_ values. */
+    var a11yStep: Int
+        get() = prefs.getInt("a11y_step", A11Y_NONE)
+        set(v) = prefs.edit().putInt("a11y_step", v).apply()
+
     var maxRecordingSec: Int
         get() = prefs.getInt("max_recording_sec", 120)
         set(v) = prefs.edit().putInt("max_recording_sec", v).apply()
@@ -90,6 +95,14 @@ class Settings(context: Context) {
 
     companion object {
         const val NAME = "settings"
+
+        const val A11Y_NONE = 0
+        /** Went to Android's list to turn it on. */
+        const val A11Y_TRIED = 1
+        /** Went to the app info page, where Android keeps "Allow restricted settings". */
+        const val A11Y_INFO = 2
+        /** The service has run, so Android no longer restricts it. */
+        const val A11Y_DONE = 3
 
         /** Languages offered in the UI: code to English name (the name feeds the cleanup prompt). R.array.languages has the labels, in this order. */
         val LANGUAGES = linkedMapOf(
