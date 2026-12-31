@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon: the ball of the colour icon with the microphone cut out of it. The launcher tints it with the
+     wallpaper colours. Microphone: Material Symbols Rounded, Apache 2.0. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M28,54a26,26 0,1 0,52 0a26,26 0,1 0,-52 0zM54,56.43Q52.48,56.43 51.42,55.37Q50.36,54.3 50.36,52.79L50.36,45.51Q50.36,43.99 51.42,42.93Q52.48,41.87 54,41.87Q55.52,41.87 56.58,42.93Q57.64,43.99 57.64,45.51L57.64,52.79Q57.64,54.3 56.58,55.37Q55.52,56.43 54,56.43ZM52.79,63.71L52.79,61.19Q50,60.79 48.01,58.82Q46.02,56.85 45.6,54.03Q45.54,53.51 45.87,53.15Q46.2,52.79 46.72,52.79Q47.24,52.79 47.58,53.14Q47.93,53.48 48.05,54Q48.48,56.12 50.16,57.49Q51.85,58.85 54,58.85Q56.18,58.85 57.85,57.47Q59.52,56.09 59.95,54Q60.07,53.48 60.42,53.14Q60.76,52.79 61.28,52.79Q61.8,52.79 62.13,53.15Q62.46,53.51 62.4,54.03Q61.98,56.79 60.01,58.79Q58.03,60.79 55.21,61.19L55.21,63.71Q55.21,64.22 54.86,64.57Q54.52,64.92 54,64.92Q53.48,64.92 53.14,64.57Q52.79,64.22 52.79,63.71Z" />
+</vector>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Measured on the Settings app of Android 17. -->
+<resources>
+    <dimen name="screen_side">16dp</dimen>
+    <dimen name="radius_card">20dp</dimen>
+    <dimen name="radius_inner">4dp</dimen>     <!-- between neighbours of one group -->
+    <dimen name="cell_gap">2dp</dimen>
+    <dimen name="radius_pill">28dp</dimen>
+    <dimen name="chip">40dp</dimen>
+</resources>

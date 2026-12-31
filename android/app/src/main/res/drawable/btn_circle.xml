@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The round button of the Settings header: 40dp inside a 48dp touch target. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="4dp">
+    <ripple android:color="@color/ripple">
+        <item>
+            <shape android:shape="oval"><solid android:color="@color/card" /></shape>
+        </item>
+    </ripple>
+</inset>

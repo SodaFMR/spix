@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static dark palette for Android 8 to 11, sampled from the owner's Pixel (quick settings and shade). -->
+<resources>
+    <color name="bg">#FF191A17</color>
+    <color name="card">#FF2B2D28</color>
+    <color name="field">#FF000000</color>
+    <color name="tonal">#FF3B3C37</color>
+    <color name="on_tonal">#FFBFC0B9</color>
+    <color name="text">#FFE6E5E0</color>        <!-- shade text -->
+    <color name="text2">#FFACABA6</color>
+    <color name="accent">#FFC4C8BA</color>      <!-- active tile -->
+    <color name="on_accent">#FF3D4237</color>
+    <color name="outline">#FF757671</color>
+    <color name="line">#FF484844</color>
+    <color name="bubble_rim">#FF000000</color>
+    <color name="warn">#FFED7F64</color>
+    <color name="amber">#FFE9B95C</color>
+</resources>

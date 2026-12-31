@@ -1,0 +1,839 @@
+package es.vidaqr.freeflow.service
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.InputMethod
+import android.annotation.TargetApi
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.ViewConfiguration
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
+import android.widget.TextView
+import es.vidaqr.freeflow.audio.Recorder
+import es.vidaqr.freeflow.core.BubbleLayout
+import es.vidaqr.freeflow.core.Box
+import es.vidaqr.freeflow.core.ImeWindows
+import es.vidaqr.freeflow.core.InputTypes
+import es.vidaqr.freeflow.data.PendingTake
+import es.vidaqr.freeflow.data.SecretStore
+import es.vidaqr.freeflow.data.Settings
+import es.vidaqr.freeflow.dictation.DictationPipeline
+import es.vidaqr.freeflow.dictation.Work
+import es.vidaqr.freeflow.groq.GroqClient
+import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.ui.MainActivity
+import es.vidaqr.freeflow.ui.PermissionActivity
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/**
+ * Shows the dictation bubble only while a keyboard is on screen over an editable, non-password field.
+ *
+ * Battery rules: we subscribe to window + focus events only, drop the ones that can't change
+ * the answer, coalesce the rest into one window scan, never poll while idle, and remove the overlay window
+ * entirely when hidden. Recording, network and animation exist only between a tap and the inserted text.
+ */
+class FlowAccessibilityService : AccessibilityService() {
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var settings: Settings
+    private lateinit var wm: WindowManager
+    private lateinit var recorder: Recorder
+    @Volatile private var destroyed = false
+
+    private var bubble: BubbleView? = null
+    private var params: WindowManager.LayoutParams? = null
+
+    /** Last seen keyboard bounds; kept while busy so the bubble stays put if the keyboard closes. */
+    private var ime: Rect? = null
+    private var imeVisible = false
+    /** Landscape extract-mode keyboard: no edge to sit on, and dragging must not overwrite the saved lift. */
+    private var imeFullscreen = false
+    private var dismissedUntilKeyboardCloses = false
+    /** Window of the field where the bubble was dismissed: focusing a field in another app/window brings it back. */
+    private var dismissedWindowId = NO_WINDOW
+    /**
+     * [COVERED] while the notification shade or the lock screen hides everything else; once it goes, the time by
+     * which the keyboard should be listed again. 0 the rest of the time.
+     */
+    private var keyboardDueBy = 0L
+    /**
+     * What the keyboard's own connection says about the focused field, for the screens where the node tree doesn't
+     * name one (web pages, some Compose and Flutter apps). Null until asked; forgotten when the focus moves.
+     */
+    private var editorIsText: Boolean? = null
+    private var editorWindowId = NO_WINDOW
+    private var askingEditor = false
+    /** Questions since the focus last moved. Capped, so a screen that never answers can't turn this into a poll. */
+    private var editorAsks = 0
+    /** Screen minus system bars/cutout; only changes with the configuration, so it's cached (saves a WM call per scan). */
+    private var usableCache: Rect? = null
+    /** Set together with [usableCache]; unknown before Android 11. */
+    private var screenBottom = Int.MAX_VALUE
+    private var dragging = false
+    private var state = BubbleView.State.IDLE
+
+    private val evaluateRunnable = Runnable { evaluate() }
+    /** Posted when a take starts, to run once it is long enough to be sent: a slip of the finger costs no network. */
+    private val warmUpRunnable = Runnable { GroqClient.warmUp() }
+    private val editorRunnable = Runnable { readEditor() }
+    private val levelRunnable = object : Runnable {
+        override fun run() {
+            if (!recorder.isRecording) return
+            val amp = recorder.pollAmplitude()
+            bubble?.level = sqrt(amp / 32767f) * 1.4f
+            main.postDelayed(this, LEVEL_POLL_MS)
+        }
+    }
+
+    // Strong reference: SharedPreferences only keeps listeners weakly.
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            "bubble_enabled" -> applyEventSubscription()
+            "bubble_size_dp" -> if (state == BubbleView.State.IDLE) { removeBubble(); scheduleEvaluate() }
+        }
+    }
+
+    override fun onServiceConnected() {
+        instance = this
+        settings = Settings(this)
+        wm = getSystemService(WindowManager::class.java)
+        recorder = Recorder(this)
+        if (Build.VERSION.SDK_INT >= 33) setCacheEnabled(false) // see TextInserter: the node cache subscribes us to everything
+        if (!Work.busy) PendingTake(this).rescueLeftovers()
+        settings.prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        applyEventSubscription()
+    }
+
+    /**
+     * Bubble disabled → no events and no interactive-window tracking at all. (Other apps still see accessibility
+     * as "on" while the service is enabled; [turnOffCompletely] removes even that.)
+     */
+    private fun applyEventSubscription() {
+        val info = serviceInfo ?: return
+        val enabled = settings.bubbleEnabled
+        info.eventTypes = if (enabled) AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_VIEW_FOCUSED else 0
+        info.flags = if (enabled) {
+            info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        } else {
+            info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS.inv()
+        }
+        serviceInfo = info
+        if (enabled) scheduleEvaluate() else if (state == BubbleView.State.IDLE) removeBubble()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
+            forgetEditor()
+            // Focus moves only matter while a keyboard is up (password ↔ text field); without one, skip the scan.
+            if (!imeVisible && bubble == null) return
+        }
+        if (dragging) return // our own updateViewLayout while following the finger
+        // Don't filter by event.windowChanges: the system delivers only the last event of each 120 ms burst, so a
+        // keyboard appearing can arrive labelled as an unrelated change.
+        // Bursts are already coalesced by the system (notificationTimeout), so this adds no delay of its own.
+        scheduleEvaluate()
+    }
+
+    private fun scheduleEvaluate() {
+        main.removeCallbacks(evaluateRunnable)
+        main.post(evaluateRunnable)
+    }
+
+    private fun evaluate() {
+        if (dragging || destroyed) return
+        val busy = state != BubbleView.State.IDLE
+        val found = findIme()
+        if (found !is ImeWindows.Ime.Visible) {
+            imeVisible = false
+            // Covered (notification shade, lock screen): the keyboard is still there, so keep "dismissed" as is.
+            if (found === ImeWindows.Ime.Covered) {
+                keyboardDueBy = COVERED
+            } else {
+                // When the shade goes, the keyboard is listed a moment after the app: until then it only looks closed.
+                val now = SystemClock.uptimeMillis()
+                if (keyboardDueBy == COVERED) keyboardDueBy = now + KEYBOARD_BACK_MS
+                if (now < keyboardDueBy) {
+                    main.removeCallbacks(evaluateRunnable)
+                    main.postDelayed(evaluateRunnable, keyboardDueBy - now)
+                } else {
+                    keyboardDueBy = 0
+                    dismissedUntilKeyboardCloses = false
+                    forgetEditor()
+                }
+            }
+            if (!busy) removeBubble()
+            return
+        }
+        keyboardDueBy = 0
+        imeVisible = true
+        val usable = usableBox()
+        // While the keyboard slides in or out, its window hangs below the screen: use the place where it rests, so the
+        // bubble shows up there at once instead of following the animation.
+        val b = BubbleLayout.atRest(found.bounds, screenBottom)
+        ime = Rect(b.left, b.top, b.right, b.bottom)
+        imeFullscreen = BubbleLayout.isFullscreenIme(b, usable)
+        val focus = if (settings.bubbleEnabled) focusedField() else null
+        if (focus != null && focus.isText == null && !busy) {
+            // Not known yet: a bubble that is already there stays until the answer comes.
+            if (askingEditor) return
+            if (editorAsks < EDITOR_ASKS) return askEditor()
+        }
+        val isText = focus?.isText == true
+        if (isText && focus?.windowId != dismissedWindowId) {
+            dismissedUntilKeyboardCloses = false // the keyboard moved to another app/window
+        }
+        if ((isText && !dismissedUntilKeyboardCloses) || busy) showBubble() else removeBubble()
+    }
+
+    /** One pass over the interactive windows (topmost first); recycles them on Android 8–12. */
+    @Suppress("DEPRECATION")
+    private fun findIme(): ImeWindows.Ime {
+        val list = try { windows } catch (e: Exception) { return ImeWindows.Ime.None }
+        val snapshot = ArrayList<ImeWindows.Window>(list.size)
+        val r = Rect()
+        var sawIme = false
+        for (w in list) {
+            // Nothing below the keyboard matters; stop copying once it's found (still recycle everything).
+            if (!sawIme) {
+                w.getBoundsInScreen(r)
+                snapshot.add(ImeWindows.Window(w.type, Box(r.left, r.top, r.right, r.bottom), w.isFocused, w.isActive))
+                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD && r.height() > 0) sawIme = true
+            }
+            if (Build.VERSION.SDK_INT < 33) w.recycle()
+        }
+        return ImeWindows.find(snapshot)
+    }
+
+    /** [isText]: it takes dictation (editable, not a password); null when nothing has said so yet. */
+    private class Field(val windowId: Int, val isText: Boolean?)
+
+    private fun focusedField(): Field {
+        val node = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        val id = node?.windowId ?: NO_WINDOW
+        if (node != null && node.isEditable) {
+            val text = !TextInserter.isPassword(node)
+            node.recycleCompat()
+            return Field(id, text)
+        }
+        node?.recycleCompat()
+        if (id != editorWindowId) {
+            forgetEditor()
+            editorWindowId = id
+        }
+        return Field(id, editorIsText)
+    }
+
+    /**
+     * Connects as an input method for a moment to learn what the keyboard is writing to. The keyboard always knows,
+     * whatever the app tells accessibility. Before Android 13 this is just a second look a moment later.
+     */
+    private fun askEditor() {
+        editorAsks++
+        askingEditor = true
+        setTyping(true)
+        main.postDelayed(editorRunnable, EDITOR_WAIT_MS)
+    }
+
+    /** The answer arrived ([onCreateInputMethod]) or the wait is over. */
+    private fun readEditor() {
+        if (!askingEditor) return
+        if (Build.VERSION.SDK_INT >= 33) {
+            inputMethod?.takeIf { it.currentInputStarted }?.currentInputEditorInfo?.let {
+                editorIsText = it.inputType != InputType.TYPE_NULL && !InputTypes.isPassword(it.inputType)
+            }
+        }
+        stopAsking()
+        evaluate()
+    }
+
+    private fun stopAsking() {
+        if (!askingEditor) return
+        askingEditor = false
+        main.removeCallbacks(editorRunnable)
+        if (state == BubbleView.State.IDLE) setTyping(false)
+    }
+
+    private fun forgetEditor() {
+        stopAsking()
+        editorIsText = null
+        editorAsks = 0
+    }
+
+    @TargetApi(33)
+    override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
+        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+            if (askingEditor) main.post(editorRunnable)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rotation / display size: bounds and insets changed. The keyboard's own bounds event usually follows,
+        // but re-check once in case the IME window didn't move (e.g. it was hidden during the rotation).
+        usableCache = null
+        if (!::settings.isInitialized) return
+        // A keyboard rect from the old orientation can lie off the new screen; fall back to the default area.
+        ime?.let { k -> val u = usableBox(); if (k.bottom > u.bottom || k.right > u.right) ime = null }
+        // An idle bubble is rebuilt with the new colours (dark mode, wallpaper).
+        if (state == BubbleView.State.IDLE) removeBubble()
+        // evaluate() leaves a busy bubble where it is when the keyboard is gone, so clamp it now: a recording
+        // bubble pushed off-screen by rotation could otherwise be neither stopped nor cancelled.
+        bubble?.let { position(it) }
+        removeNotice() // it was placed for the old orientation
+        scheduleEvaluate()
+    }
+
+    // ---- Overlay -------------------------------------------------------------------------------------------
+
+    private fun showBubble() {
+        val d = (settings.bubbleSizeDp * resources.displayMetrics.density).roundToInt()
+        bubble?.let {
+            // Size changed in settings while a dictation was running: rebuild now that it's idle.
+            if (it.diameterPx == d || state != BubbleView.State.IDLE) {
+                // The key or mic may have been granted since the bubble appeared (e.g. via its own setup tap).
+                if (state == BubbleView.State.IDLE && it.needsSetup) it.needsSetup = needsSetup()
+                position(it)
+                return
+            }
+            removeBubble()
+        }
+        val view = BubbleView(this, d)
+        view.state = state
+        view.needsSetup = needsSetup()
+        setupAccessibility(view)
+        val lp = WindowManager.LayoutParams(
+            view.sizePx, view.sizePx,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        computePosition(view, lp)
+        try {
+            wm.addView(view, lp)
+            bubble = view
+            params = lp
+        } catch (e: Exception) {
+            // Window token revoked (service being disabled): nothing to show.
+        }
+    }
+
+    /** Groq key or mic permission missing. Evaluated when the bubble is created and, while true, on re-checks. */
+    private fun needsSetup(): Boolean = !SecretStore(this).hasApiKey() ||
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+
+    private fun position(view: BubbleView) {
+        val lp = params ?: return
+        val before = intArrayOf(lp.x, lp.y, lp.width, lp.height, lp.flags)
+        computePosition(view, lp)
+        if (!before.contentEquals(intArrayOf(lp.x, lp.y, lp.width, lp.height, lp.flags))) {
+            runCatching { wm.updateViewLayout(view, lp) }
+        }
+    }
+
+    /**
+     * Anchors the circle's centre to the keyboard's top corner (so floating/one-handed keyboards and landscape
+     * nav bars are respected), lifted [Settings.bubbleLiftDp] to clear chat compose bars. The centre stays fixed
+     * when the window grows for recording.
+     */
+    private fun computePosition(view: BubbleView, lp: WindowManager.LayoutParams) {
+        val density = resources.displayMetrics.density
+        val usable = usableBox()
+        val kb = keyboardRect(usable)
+        val reach = reach(view)
+        val margin = (4 * density).roundToInt()
+        val right = settings.bubbleRight
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val (cx, cy) = BubbleLayout.center(
+            Box(kb.left, kb.top, kb.right, kb.bottom), usable, reach, margin,
+            (settings.bubbleLiftDp * density).roundToInt(), right, rtl,
+        )
+        view.badgeOnLeft = cx > (usable.left + usable.right) / 2
+        val size = view.sizePx
+        lp.width = size
+        lp.height = size
+        lp.x = cx - size / 2
+        lp.y = cy - size / 2
+        // Dictating hands-free for a while must not let the screen time out mid-take.
+        lp.flags = if (state == BubbleView.State.RECORDING) {
+            lp.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        } else {
+            lp.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+        }
+    }
+
+    /** Room kept around the circle's centre towards the screen edge and the keyboard. */
+    private fun reach(view: BubbleView) = (view.diameterPx * 0.8f).roundToInt()
+
+    /** Last keyboard bounds, or a typical keyboard area if none has been seen yet. */
+    private fun keyboardRect(usable: Box = usableBox()): Rect = ime
+        ?: Rect(usable.left, usable.bottom - (280 * resources.displayMetrics.density).roundToInt(), usable.right, usable.bottom)
+
+    private fun usableBox(): Box {
+        val r = usableCache ?: usableBounds().also { usableCache = it }
+        return Box(r.left, r.top, r.right, r.bottom)
+    }
+
+    /** Screen minus status bar / cutout. maximumWindowMetrics avoids StrictMode noise from a non-visual context. */
+    private fun usableBounds(): Rect {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val m = wm.maximumWindowMetrics
+            val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val b = m.bounds
+            screenBottom = b.bottom
+            return Rect(b.left + i.left, b.top + i.top, b.right - i.right, b.bottom - i.bottom)
+        }
+        val dm = resources.displayMetrics
+        return Rect(0, (24 * dm.density).roundToInt(), dm.widthPixels, dm.heightPixels)
+    }
+
+    private fun removeBubble() {
+        val view = bubble ?: return
+        bubble = null
+        params = null
+        dragging = false
+        main.removeCallbacks(longPress)
+        runCatching { wm.removeViewImmediate(view) }
+    }
+
+    private var longPressed = false
+    private val longPress = Runnable {
+        // Only an idle bubble can be hidden. While recording, a slow tap must still stop the take.
+        if (state == BubbleView.State.IDLE && bubble != null) {
+            longPressed = true
+            onBubbleLongPress()
+        }
+    }
+
+    private val touchHandler = object : View.OnTouchListener {
+        private var downRawX = 0f
+        private var downRawY = 0f
+        private var startX = 0
+        private var startY = 0
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            val view = v as BubbleView
+            val lp = params ?: return false
+            val slop = ViewConfiguration.get(v.context).scaledTouchSlop
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = e.rawX; downRawY = e.rawY
+                    startX = lp.x; startY = lp.y
+                    longPressed = false
+                    dragging = false
+                    main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downRawX
+                    val dy = e.rawY - downRawY
+                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
+                        dragging = true
+                        main.removeCallbacks(longPress)
+                    }
+                    if (dragging) {
+                        lp.x = startX + dx.roundToInt()
+                        lp.y = startY + dy.roundToInt()
+                        runCatching { wm.updateViewLayout(view, lp) }
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    main.removeCallbacks(longPress)
+                    if (dragging) {
+                        endDrag(view, lp)
+                    } else if (!longPressed) {
+                        if (state == BubbleView.State.RECORDING && view.isOnBadge(e.x, e.y)) cancelRecording()
+                        else view.performClick() // → onBubbleTap(), same path as TalkBack's double tap
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    main.removeCallbacks(longPress)
+                    if (dragging) endDrag(view, lp)
+                }
+            }
+            return true
+        }
+
+        private fun endDrag(view: BubbleView, lp: WindowManager.LayoutParams) {
+            dragging = false
+            // A fullscreen (extract) keyboard has no edge to measure against: snap back without saving.
+            if (!imeFullscreen) {
+                val kb = keyboardRect()
+                val centerX = lp.x + lp.width / 2
+                val centerY = lp.y + lp.height / 2
+                settings.bubbleRight = centerX > kb.centerX()
+                settings.bubbleLiftDp = BubbleLayout.liftAfterDrag(kb.top, reach(view), centerY, resources.displayMetrics.density)
+            }
+            position(view)
+            scheduleEvaluate() // the keyboard may have closed while dragging
+        }
+    }
+
+    /** Click, long click and "cancel" as accessibility actions, so the bubble works with TalkBack/Switch Access. */
+    private fun setupAccessibility(view: BubbleView) {
+        view.setOnTouchListener(touchHandler)
+        view.setOnClickListener { onBubbleTap() }
+        view.setOnLongClickListener {
+            onBubbleLongPress()
+            true
+        }
+        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                val tap = when (state) {
+                    BubbleView.State.IDLE -> "Empezar a dictar"
+                    BubbleView.State.RECORDING -> "Terminar el dictado"
+                    BubbleView.State.BUSY -> null
+                }
+                tap?.let { info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, it)) }
+                if (state == BubbleView.State.IDLE) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, "Ocultar hasta cerrar el teclado"))
+                }
+                if (state == BubbleView.State.RECORDING) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.action_cancel_dictation, "Cancelar la grabación"))
+                }
+            }
+
+            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+                if (action == R.id.action_cancel_dictation) {
+                    if (state == BubbleView.State.RECORDING) cancelRecording()
+                    return true
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        }
+    }
+
+    // ---- Dictation -----------------------------------------------------------------------------------------
+
+    private fun onBubbleTap() {
+        when (state) {
+            BubbleView.State.IDLE -> startRecording()
+            BubbleView.State.RECORDING -> stopAndProcess()
+            BubbleView.State.BUSY -> Unit
+        }
+    }
+
+    private fun onBubbleLongPress() {
+        if (state != BubbleView.State.IDLE || bubble == null) return
+        haptic(HapticFeedbackConstants.LONG_PRESS)
+        dismissedUntilKeyboardCloses = true
+        dismissedWindowId = focusedField().windowId
+        removeBubble()
+        showNotice("Burbuja oculta hasta que cierres el teclado")
+    }
+
+    private fun startRecording() {
+        if (!SecretStore(this).hasApiKey()) {
+            // No notice: the screen that opens says which step is missing, and the notice would land on that row.
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        // Better now than after the user has spoken.
+        if (!DictationPipeline.isOnline(this)) {
+            finishIdle("Sin conexión a internet", BubbleView.Feedback.ERROR)
+            return
+        }
+        try {
+            recorder.start(
+                maxDurationMs = settings.maxRecordingSec * 1000,
+                onMaxDuration = { stopAndProcess() },
+                onError = { recorderFailed() },
+            )
+        } catch (e: Exception) {
+            showNotice("No se pudo usar el micrófono. Puede que esté ocupado.")
+            return
+        }
+        haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+        setState(BubbleView.State.RECORDING)
+        main.postDelayed(levelRunnable, LEVEL_POLL_MS)
+        registerScreenOff()
+        setTyping(true)
+        main.postDelayed(warmUpRunnable, MIN_RECORDING_MS)
+    }
+
+    /**
+     * Connects this service to the focused field as an input method, so the text can be typed at the cursor
+     * (Android 13+). Only from the first tap until the text is written: while connected, the system reports every
+     * cursor move here.
+     */
+    private fun setTyping(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val info = serviceInfo ?: return
+        val flag = AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
+        val flags = if (on) info.flags or flag else info.flags and flag.inv()
+        if (flags == info.flags) return
+        info.flags = flags
+        serviceInfo = info
+    }
+
+    private fun recorderFailed() {
+        if (state != BubbleView.State.RECORDING) return
+        cancelRecording()
+        showNotice("La grabación se interrumpió")
+    }
+
+    private fun cancelRecording() {
+        main.removeCallbacks(levelRunnable)
+        main.removeCallbacks(warmUpRunnable)
+        unregisterScreenOff()
+        recorder.cancel()
+        haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+        setState(BubbleView.State.IDLE)
+        endSession()
+    }
+
+    /** Nothing left to send or write. */
+    private fun endSession() {
+        setTyping(false)
+        GroqClient.closeIdle()
+        scheduleEvaluate()
+    }
+
+    /**
+     * Locking the phone ends the take without uploading (no network while the CPU may suspend, no field to type
+     * into). The audio is kept for one-tap retry in the app. Registered only while recording.
+     */
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (state != BubbleView.State.RECORDING) return
+            main.removeCallbacks(levelRunnable)
+            main.removeCallbacks(warmUpRunnable)
+            unregisterScreenOff()
+            val take = recorder.stop()
+            if (take != null && take.durationMs >= MIN_RECORDING_MS) {
+                PendingTake(this@FlowAccessibilityService).save(take.file, take.durationMs, "La pantalla se apagó durante la grabación")
+            } else {
+                take?.file?.delete()
+            }
+            setState(BubbleView.State.IDLE)
+            endSession()
+        }
+    }
+    private var screenOffRegistered = false
+
+    private fun registerScreenOff() {
+        if (screenOffRegistered) return
+        registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        screenOffRegistered = true
+    }
+
+    private fun unregisterScreenOff() {
+        if (!screenOffRegistered) return
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        screenOffRegistered = false
+    }
+
+    private fun stopAndProcess() {
+        if (state != BubbleView.State.RECORDING) return
+        main.removeCallbacks(levelRunnable)
+        main.removeCallbacks(warmUpRunnable)
+        unregisterScreenOff()
+        haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+        val take = recorder.stop() ?: return finishIdle(null, BubbleView.Feedback.NONE)
+        // Amplitude metering isn't reliable on every device: 0 means "unknown", not silence, so it still uploads.
+        if (take.durationMs < MIN_RECORDING_MS || take.peakAmplitude in 1 until SILENCE_PEAK) {
+            take.file.delete()
+            return if (take.durationMs < MIN_RECORDING_MS) finishIdle(null, BubbleView.Feedback.NONE) else finishIdle("No se detectó voz", BubbleView.Feedback.WARN)
+        }
+        setState(BubbleView.State.BUSY)
+        val pipeline = DictationPipeline(this)
+        Work.run {
+            val outcome = pipeline.process(take.file, take.durationMs)
+            if (destroyed) {
+                // Service turned off mid-request: don't lose the text.
+                if (outcome is DictationPipeline.Outcome.Text) TextInserter.copy(this, outcome.text)
+            } else {
+                main.post { deliver(outcome) }
+            }
+        }
+    }
+
+    private fun deliver(outcome: DictationPipeline.Outcome) {
+        if (destroyed) return
+        when (outcome) {
+            is DictationPipeline.Outcome.Text ->
+                TextInserter.insert(this, main, outcome.text, settings.preferPaste) { result ->
+                    // Android 13+ already shows what was copied.
+                    val copied = if (Build.VERSION.SDK_INT < 33) "Texto copiado al portapapeles" else null
+                    finishIdle(if (result == TextInserter.Result.COPIED) copied else outcome.note, BubbleView.Feedback.DONE)
+                }
+            DictationPipeline.Outcome.NothingHeard -> finishIdle("No se detectó voz", BubbleView.Feedback.WARN)
+            is DictationPipeline.Outcome.Failure ->
+                // The notice has two lines (about 60 characters).
+                finishIdle(if (outcome.retryable) "${outcome.message}. Audio guardado." else outcome.message, BubbleView.Feedback.ERROR)
+        }
+    }
+
+    private fun finishIdle(message: String?, result: BubbleView.Feedback) {
+        if (destroyed) return
+        setState(BubbleView.State.IDLE)
+        bubble?.flash(result)
+        when (result) {
+            BubbleView.Feedback.DONE -> if (Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM)
+            BubbleView.Feedback.ERROR -> if (Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.REJECT)
+            else -> Unit
+        }
+        message?.let { showNotice(it) }
+        endSession()
+    }
+
+    private fun setState(s: BubbleView.State) {
+        state = s
+        bubble?.let {
+            it.state = s
+            // Window size and keep-screen-on follow the state; mid-drag, endDrag() re-positions instead.
+            if (!dragging) position(it)
+        }
+    }
+
+    private fun haptic(type: Int) {
+        if (settings.haptics) bubble?.performHapticFeedback(type)
+    }
+
+    // ---- Notice --------------------------------------------------------------------------------------------
+
+    private var notice: View? = null
+    private val removeNoticeRunnable = Runnable { removeNotice() }
+
+    /**
+     * A short message over the top of the keyboard, in a window of our own. A toast doesn't work here: Android
+     * drops the toasts of an app that can't post notifications unless one of its screens is in front, and while
+     * dictating another app always is. Touches pass through, and the window exists only while the message shows.
+     */
+    private fun showNotice(msg: String) {
+        if (destroyed) return
+        removeNotice()
+        val density = resources.displayMetrics.density
+        val side = (16 * density).roundToInt()
+        val gap = (8 * density).roundToInt()
+        val view = TextView(this).apply {
+            text = msg
+            textSize = 14f
+            setTextColor(getColor(R.color.text))
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(side, gap, side, gap)
+            // The tone of the keyboard's own function keys and of the app's chips, opaque so the keys don't show through.
+            background = GradientDrawable().apply {
+                setColor(getColor(R.color.tonal))
+                cornerRadius = resources.getDimension(R.dimen.radius_card)
+            }
+        }
+        val usable = usableBox()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(usable.width - 2 * side, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val w = view.measuredWidth
+        val h = view.measuredHeight
+        // Centred on the keyboard's top row (about 48 dp), so two lines cover that row and not half of the keys.
+        // Under the bubble when it sits on the keyboard's edge.
+        val row = (48 * density).roundToInt()
+        val top = maxOf(
+            keyboardRect(usable).top + ((row - h) / 2).coerceAtLeast(-gap),
+            (params?.let { it.y + it.height } ?: 0) + gap,
+        )
+        val lp = WindowManager.LayoutParams(
+            w, h,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = usable.left + (usable.width - w) / 2
+            y = top.coerceAtMost(usable.bottom - h - gap).coerceAtLeast(usable.top)
+            windowAnimations = android.R.style.Animation_Toast
+        }
+        try {
+            wm.addView(view, lp)
+            notice = view
+            main.postDelayed(removeNoticeRunnable, NOTICE_MS)
+        } catch (e: Exception) {
+            // Window token revoked (service being disabled): nothing to show.
+        }
+    }
+
+    private fun removeNotice() {
+        main.removeCallbacks(removeNoticeRunnable)
+        val view = notice ?: return
+        notice = null
+        runCatching { wm.removeViewImmediate(view) }
+    }
+
+    /** Fully disables the service (stops even the passive "accessibility is on" signal to other apps). */
+    fun turnOffCompletely() {
+        if (state == BubbleView.State.RECORDING) cancelRecording()
+        disableSelf()
+    }
+
+    /** Any app can trigger this to silence screen readers; a dictation in progress must survive it. */
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        destroyed = true
+        if (instance === this) instance = null
+        main.removeCallbacksAndMessages(null)
+        unregisterScreenOff()
+        if (::recorder.isInitialized) recorder.cancel()
+        if (::settings.isInitialized) settings.prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        removeBubble()
+        removeNotice()
+        super.onDestroy()
+    }
+
+    companion object {
+        /** Same-process handle so the settings screen can call [turnOffCompletely]. */
+        @Volatile var instance: FlowAccessibilityService? = null
+            private set
+
+        private const val LEVEL_POLL_MS = 100L
+        private const val NO_WINDOW = -1
+        private const val EDITOR_WAIT_MS = 350L
+        private const val EDITOR_ASKS = 3
+        private const val COVERED = Long.MAX_VALUE
+        /** The keyboard takes about 0.6 s to come back when the shade goes. */
+        private const val KEYBOARD_BACK_MS = 1500L
+        private const val MIN_RECORDING_MS = 500L
+        private const val NOTICE_MS = 3500L
+        /**
+         * A take whose metered peak (1..32767) stays below this is silence: skip the upload. Kept low on purpose, so
+         * that whispering gets through; the no-speech filter deals with the rest.
+         */
+        private const val SILENCE_PEAK = 40
+    }
+}

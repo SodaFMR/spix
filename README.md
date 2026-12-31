@@ -1,4 +1,4 @@
-# spix
+# Spix
 
 Dictado por voz para Android. Cuando hay un teclado abierto aparece una burbuja con un micrófono. Al tocarla graba la voz, y al tocarla otra vez escribe el texto en el campo que esté activo.
 
@@ -9,7 +9,7 @@ Dictado por voz para Android. Cuando hay un teclado abierto aparece una burbuja 
 </picture>
 </p>
 
-La aplicación se llama FreeFlow en el móvil. Transcribe la voz con los modelos Whisper de Groq y usa la clave gratuita de cada persona. Está escrita en Kotlin y el APK ocupa 111 kB.
+La aplicación transcribe la voz con los modelos Whisper de Groq y usa la clave gratuita de cada persona. Está escrita en Kotlin y el APK ocupa 119 kB.
 
 ## Recorrido de un dictado
 
@@ -31,7 +31,7 @@ Cuando un dictado falla por un problema de conexión o de Groq, el móvil guarda
 | Estado | Significado |
 | :-: | :-- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figuras/burbuja-lista-oscuro.svg"><img src="docs/figuras/burbuja-lista-claro.svg" width="80" alt="Burbuja con un micrófono"></picture><br>Lista | Un toque empieza a grabar. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figuras/burbuja-grabando-oscuro.svg"><img src="docs/figuras/burbuja-grabando-claro.svg" width="80" alt="Disco rojo con un aspa pequeña"></picture><br>Grabando | El halo sigue el volumen de la voz. Un toque en el disco termina la grabación y un toque en el aspa la cancela. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figuras/burbuja-grabando-oscuro.svg"><img src="docs/figuras/burbuja-grabando-claro.svg" width="80" alt="Burbuja roja con un cuadrado blanco y un aspa pequeña"></picture><br>Grabando | El halo sigue el volumen de la voz. Un toque en la burbuja termina la grabación y un toque en el aspa la cancela. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figuras/burbuja-transcribiendo-oscuro.svg"><img src="docs/figuras/burbuja-transcribiendo-claro.svg" width="80" alt="Burbuja con un arco que gira"></picture><br>Transcribiendo | Groq está procesando el audio. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figuras/burbuja-escrito-oscuro.svg"><img src="docs/figuras/burbuja-escrito-claro.svg" width="80" alt="Burbuja con una marca de verificación"></picture><br>Escrito | El texto ya está en el campo. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/figuras/burbuja-sin-voz-oscuro.svg"><img src="docs/figuras/burbuja-sin-voz-claro.svg" width="80" alt="Burbuja con una exclamación ámbar"></picture><br>Sin voz | No se ha detectado voz en la grabación. |
@@ -42,12 +42,12 @@ La burbuja se mueve arrastrándola. Si se mantiene pulsada, se oculta hasta que 
 
 ## Pantallas
 
-La interfaz toma los colores del tema del móvil a partir de Android 12, en modo claro y en modo oscuro.
+Las pantallas siguen el diseño de los Ajustes de Android 17. A partir de Android 12 toman los colores del tema del móvil, en modo claro y en modo oscuro.
 
 <p>
   <img src="docs/capturas/dictado.webp" width="32%" alt="Grabación de un dictado en la aplicación Mensajes, con la burbuja roja sobre el teclado">
-  <img src="docs/capturas/principal.webp" width="32%" alt="Pantalla principal de FreeFlow con el historial de dictados">
-  <img src="docs/capturas/ajustes.webp" width="32%" alt="Pantalla de ajustes de FreeFlow">
+  <img src="docs/capturas/principal.webp" width="32%" alt="Pantalla principal de Spix con el historial de dictados">
+  <img src="docs/capturas/ajustes.webp" width="32%" alt="Pantalla de ajustes de Spix">
 </p>
 
 ## Instalación
@@ -59,7 +59,7 @@ Hace falta un móvil con Android 8 o posterior.
 3. Permite el micrófono.
 4. Activa el servicio de accesibilidad. La aplicación lo usa para saber cuándo hay un teclado abierto y para escribir el texto.
 
-Si Android muestra «Ajuste restringido» en el último paso, abre Ajustes, Aplicaciones, FreeFlow, toca los tres puntos y elige «Permitir ajustes restringidos».
+Si Android muestra «Ajuste restringido» en el último paso, abre Ajustes, Aplicaciones, Spix, toca los tres puntos y elige «Permitir ajustes restringidos».
 
 Android rechaza la instalación si el móvil ya tiene una copia firmada con otra clave. En ese caso hay que desinstalar antes la copia anterior, y con ella se borran la clave de Groq y el historial.
 
@@ -67,18 +67,26 @@ Android rechaza la instalación si el móvil ya tiene una copia firmada con otra
 
 | Medida | 0.1.0 | 0.2.0 |
 | :-- | --: | --: |
-| Tamaño del APK | 142,7&nbsp;kB | 111,5&nbsp;kB |
 | CPU durante 60 s sin teclado | 1,3&nbsp;ms | 0,4&nbsp;ms |
 | CPU al abrir y cerrar el teclado diez veces | 28 a 29&nbsp;ms | 124 a 154&nbsp;ms |
 
-Las medidas de CPU se tomaron en un emulador de Android. La batería que gasta en un móvil está sin medir. La versión 0.2.0 trabaja más al abrir el teclado, y en esa misma prueba la burbuja de la 0.1.0 no llegaba a reaccionar.
+La versión 0.2.0 trabaja más al abrir el teclado, y en esa misma prueba la burbuja de la 0.1.0 no llegaba a reaccionar.
+
+La 0.3.0 se comparó con la 0.2.0 en una prueba distinta, con la aplicación Mensajes.
+
+| Medida | 0.2.0 | 0.3.0 |
+| :-- | --: | --: |
+| CPU durante 15 s sin teclado | 0,3&nbsp;ms | 0,2&nbsp;ms |
+| CPU al abrir y cerrar el teclado diez veces | 93&nbsp;ms | 100&nbsp;ms |
+
+Todas las medidas se tomaron en un emulador de Android. La batería que gasta en un móvil está sin medir.
 
 ## Desarrollo
 
-El código está en [`freeflow-mobile`](freeflow-mobile). Para compilarlo hacen falta JDK 17 y el SDK de Android con la plataforma 36. Gradle busca el SDK en la variable `ANDROID_HOME`.
+El código está en [`android`](android). Para compilarlo hacen falta JDK 17 y el SDK de Android con la plataforma 36. Gradle busca el SDK en la variable `ANDROID_HOME`.
 
 ```sh
-cd freeflow-mobile
+cd android
 ./gradlew testDebugUnitTest lintDebug
 ./gradlew assembleRelease
 ```
@@ -99,8 +107,16 @@ Las figuras de esta página se generan con [`docs/figuras/generar.py`](docs/figu
 
 ## Versiones
 
-Cada versión tiene una etiqueta en Git. La `v0.1.0` conserva el código original y la `v0.2.0` reúne los cambios hechos después. GitHub muestra la [comparación entre las dos](https://github.com/SodaFMR/spix/compare/v0.1.0...v0.2.0).
+Cada versión tiene una etiqueta en Git.
+
+| Versión | Contenido |
+| :-- | :-- |
+| [`v0.1.0`](https://github.com/SodaFMR/spix/tree/v0.1.0) | Código original, con el nombre FreeFlow |
+| [`v0.2.0`](https://github.com/SodaFMR/spix/compare/v0.1.0...v0.2.0) | Burbuja con más estados, reintento de los dictados que fallan y colores del tema |
+| [`v0.3.0`](https://github.com/SodaFMR/spix/compare/v0.2.0...v0.3.0) | Nombre Spix, pantallas con el diseño de Android 17 y burbuja con relieve |
+
+Las tres versiones comparten el identificador interno `es.vidaqr.freeflow`, así que cada una se instala como actualización de la anterior si está firmada con la misma clave.
 
 ## Origen y licencia
 
-La aplicación adapta a Android las instrucciones y las opciones de los modelos de [FreeFlow](https://github.com/zachlatta/freeflow), de Zach Latta, publicado con licencia MIT. El texto de la licencia está en [`FreeFlow-MIT.txt`](freeflow-mobile/licenses/FreeFlow-MIT.txt). La versión 0.1.0 la hizo un amigo.
+La aplicación adapta a Android las instrucciones y las opciones de los modelos de [FreeFlow](https://github.com/zachlatta/freeflow), de Zach Latta, publicado con licencia MIT. El texto de la licencia está en [`FreeFlow-MIT.txt`](android/licenses/FreeFlow-MIT.txt). Los iconos son [Material Symbols](https://github.com/google/material-design-icons), de Google, con [licencia Apache 2.0](android/licenses/Material-Symbols-Apache-2.0.txt). La versión 0.1.0 la hizo un amigo.

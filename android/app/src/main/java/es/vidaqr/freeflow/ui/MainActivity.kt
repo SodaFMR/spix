@@ -1,0 +1,298 @@
+package es.vidaqr.freeflow.ui
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.SystemClock
+import android.provider.Settings as SystemSettings
+import android.text.format.DateUtils
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import es.vidaqr.freeflow.R
+import es.vidaqr.freeflow.data.History
+import es.vidaqr.freeflow.data.PendingTake
+import es.vidaqr.freeflow.data.SecretStore
+import es.vidaqr.freeflow.data.Settings
+import es.vidaqr.freeflow.dictation.DictationPipeline
+import es.vidaqr.freeflow.dictation.Work
+import es.vidaqr.freeflow.groq.GroqClient
+
+/**
+ * Status line, then whatever needs attention: the setup steps, a failed dictation or the bubble being off. Otherwise
+ * the recent dictations, newest at the bottom next to the thumb; a tap copies one. A fixed dock holds a field to try
+ * the bubble and the settings button. Everything is re-read on resume; nothing here updates in the background.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var secrets: SecretStore
+    private lateinit var settings: Settings
+    private lateinit var history: History
+    private val mainHandler by lazy { Handler(mainLooper) }
+    private var micAskedAt = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        applySystemInsets(findViewById(R.id.root), findViewById(R.id.header))
+        secrets = SecretStore(this)
+        settings = Settings(this)
+        history = History(this)
+
+        findViewById<View>(R.id.openSettings).setOnClickListener { openSettings() }
+        findViewById<Button>(R.id.clearHistory).setOnClickListener { confirmClearHistory() }
+        setupStep(R.id.stepGroq, 0, R.drawable.ic_key, R.string.step_groq, R.string.step_groq_hint, R.string.action_add_key) { openSettings() }
+        setupStep(R.id.stepMic, 1, R.drawable.ic_mic, R.string.step_mic, R.string.step_mic_hint, R.string.action_allow) {
+            micAskedAt = SystemClock.elapsedRealtime()
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        }
+        setupStep(R.id.stepA11y, 2, R.drawable.ic_accessibility, R.string.step_a11y, R.string.step_a11y_hint, R.string.action_enable) {
+            showAccessibilityDisclosure()
+        }
+        findViewById<Button>(R.id.pendingRetry).setOnClickListener { retryPending() }
+        findViewById<Button>(R.id.pendingDiscard).setOnClickListener {
+            PendingTake(this).clear()
+            render()
+        }
+        findViewById<Button>(R.id.bubbleOn).setOnClickListener {
+            settings.bubbleEnabled = true // the service re-subscribes through its prefs listener
+            render()
+        }
+        // Keep the newest dictation next to the dock, also when the keyboard takes half of the list.
+        findViewById<ScrollView>(R.id.scroll).addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) scrollToNewest()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Work.onDone = { mainHandler.post { render() } }
+        render()
+    }
+
+    override fun onPause() {
+        Work.onDone = null
+        super.onPause()
+    }
+
+    private fun render() {
+        val groq = secrets.hasApiKey()
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val a11y = isAccessibilityServiceEnabled(this)
+        val stepsLeft = listOf(groq, mic, a11y).count { !it }
+        val ready = stepsLeft == 0
+        val pending = PendingTake(this).get()
+        val bubbleOff = ready && !settings.bubbleEnabled
+
+        val status = findViewById<TextView>(R.id.status)
+        status.text = when {
+            !ready -> resources.getQuantityString(R.plurals.status_steps_left, stepsLeft, stepsLeft)
+            pending != null -> getString(R.string.status_pending)
+            bubbleOff -> getString(R.string.status_bubble_off)
+            else -> getString(R.string.status_ready)
+        }
+        val calm = ready && pending == null && !bubbleOff
+        status.compoundDrawableTintList = ColorStateList.valueOf(getColor(if (calm) R.color.accent else R.color.amber))
+
+        show(R.id.setup, !ready)
+        if (!ready) renderSteps(groq, mic, a11y)
+        show(R.id.tryField, ready)
+        show(R.id.bubbleOffCard, bubbleOff)
+        renderPending(pending)
+        val items = renderHistory(ready)
+        findViewById<View>(R.id.tryField).isActivated = calm && items == 0 && settings.keepHistory
+        scrollToNewest()
+    }
+
+    private fun show(id: Int, visible: Boolean) {
+        findViewById<View>(id).visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun scrollToNewest() {
+        val scroll = findViewById<ScrollView>(R.id.scroll)
+        scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
+    }
+
+    // ---- Setup ---------------------------------------------------------------------------------------------
+
+    private fun setupStep(id: Int, place: Int, icon: Int, label: Int, hint: Int, action: Int, onClick: () -> Unit) {
+        val row = findViewById<View>(id)
+        styleCell(row, place, 3)
+        row.findViewById<View>(R.id.stepIcon).tag = icon
+        row.findViewById<TextView>(R.id.stepLabel).setText(label)
+        row.findViewById<TextView>(R.id.stepHint).setText(hint)
+        row.findViewById<Button>(R.id.stepAction).apply {
+            setText(action)
+            contentDescription = "${getString(action)}. ${getString(label)}"
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun renderSteps(groq: Boolean, mic: Boolean, a11y: Boolean) {
+        val steps = listOf(R.id.stepGroq to groq, R.id.stepMic to mic, R.id.stepA11y to a11y)
+        val next = steps.first { !it.second }.first
+        for ((id, done) in steps) {
+            val row = findViewById<View>(id)
+            row.findViewById<ImageView>(R.id.stepIcon).apply {
+                setImageResource(if (done) R.drawable.ic_check else tag as Int)
+                backgroundTintList = ColorStateList.valueOf(getColor(if (done) R.color.accent else R.color.tonal))
+                imageTintList = ColorStateList.valueOf(getColor(if (done) R.color.on_accent else R.color.on_tonal))
+            }
+            row.findViewById<TextView>(R.id.stepLabel).setTextColor(getColor(if (done) R.color.text2 else R.color.text))
+            row.findViewById<Button>(R.id.stepAction).apply {
+                visibility = if (done) View.GONE else View.VISIBLE
+                setBackgroundResource(if (id == next) R.drawable.btn_filled else R.drawable.btn_tonal)
+                setTextColor(getColor(if (id == next) R.color.on_accent else R.color.on_tonal))
+            }
+            row.stateDescriptionCompat(if (done) "Hecho" else "Pendiente")
+        }
+        show(R.id.restrictedHint, !a11y)
+    }
+
+    // ---- Pending take --------------------------------------------------------------------------------------
+
+    private fun renderPending(info: PendingTake.Info?) {
+        val retrying = Work.retryRunning
+        show(R.id.pendingCard, info != null || retrying)
+        val body = findViewById<TextView>(R.id.pendingBody)
+        if (retrying) {
+            body.setText(R.string.pending_busy)
+        } else if (info != null) {
+            body.text = getString(R.string.pending_meta, info.durationMs / 1000, ago(info.savedAt), info.reason)
+        }
+        findViewById<View>(R.id.pendingRetry).isEnabled = !retrying
+        findViewById<View>(R.id.pendingDiscard).isEnabled = !retrying
+    }
+
+    /**
+     * Re-runs a failed dictation on the shared worker. The result goes to the clipboard (there's no target field
+     * here) from the application context, so rotating or leaving the screen can't lose it.
+     */
+    private fun retryPending() {
+        if (Work.retryRunning) return
+        val app = applicationContext
+        val take = PendingTake(app).take() ?: return render()
+        Work.retryRunning = true
+        render()
+        val pipeline = DictationPipeline(app)
+        Work.run {
+            val outcome = pipeline.process(take.file, take.durationMs)
+            val msg = when (outcome) {
+                is DictationPipeline.Outcome.Text -> {
+                    app.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("Spix", outcome.text))
+                    app.getString(R.string.pending_done)
+                }
+                DictationPipeline.Outcome.NothingHeard -> "No se detectó voz"
+                is DictationPipeline.Outcome.Failure -> outcome.message
+            }
+            Work.retryRunning = false
+            mainHandler.post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() } // the screen follows Work.onDone
+            GroqClient.closeIdle()
+        }
+    }
+
+    // ---- History -------------------------------------------------------------------------------------------
+
+    /** @return how many dictations are on screen. */
+    private fun renderHistory(ready: Boolean): Int {
+        val list = findViewById<LinearLayout>(R.id.historyList)
+        list.removeAllViews()
+        val items = if (settings.keepHistory) history.load().take(VISIBLE_HISTORY).reversed() else emptyList()
+        show(R.id.historyBlock, ready || items.isNotEmpty())
+        show(R.id.clearHistory, items.isNotEmpty())
+        show(R.id.usage, items.isEmpty())
+        show(R.id.historyEmpty, items.isEmpty())
+        show(R.id.historyEmptyTitle, settings.keepHistory)
+        findViewById<TextView>(R.id.historyEmptyBody)
+            .setText(if (settings.keepHistory) R.string.history_empty_body else R.string.history_off)
+
+        val copyAction = AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, getString(R.string.action_copy))
+        items.forEachIndexed { i, item ->
+            val row = layoutInflater.inflate(R.layout.row_history, list, false)
+            styleCell(row, i, items.size)
+            row.findViewById<TextView>(R.id.historyText).text = item.text
+            val ago = ago(item.time)
+            row.findViewById<TextView>(R.id.historyMeta).text =
+                if (item.refinedBy == null) getString(R.string.history_meta_raw, ago) else ago
+            row.setOnClickListener {
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Spix", item.text))
+                // Android 13+ shows its own confirmation.
+                if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+            }
+            row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(copyAction) // TalkBack says "double tap to copy"
+                }
+            }
+            list.addView(row)
+        }
+        return items.size
+    }
+
+    private fun ago(time: Long): String {
+        val now = System.currentTimeMillis()
+        // The system would write "hace 0 minutos".
+        if (now - time < DateUtils.MINUTE_IN_MILLIS) return getString(R.string.just_now)
+        return DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS)
+            .toString().replaceFirstChar { it.lowercase() }
+    }
+
+    /** Rows read as one group: big corners at both ends, small ones between neighbours. */
+    private fun styleCell(row: View, i: Int, n: Int) {
+        row.setBackgroundResource(
+            when {
+                n == 1 -> R.drawable.cell_single
+                i == 0 -> R.drawable.cell_top
+                i == n - 1 -> R.drawable.cell_bottom
+                else -> R.drawable.cell_mid
+            }
+        )
+        (row.layoutParams as LinearLayout.LayoutParams).topMargin =
+            if (i == 0) 0 else resources.getDimensionPixelSize(R.dimen.cell_gap)
+    }
+
+    private fun confirmClearHistory() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_history_title)
+            .setMessage(R.string.clear_history_body)
+            .setPositiveButton(R.string.action_clear) { _, _ ->
+                history.clear()
+                render()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val denied = grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED
+        if (denied && SystemClock.elapsedRealtime() - micAskedAt < PermissionActivity.NO_PROMPT_MS) {
+            // Android answered without showing its prompt: the system settings page is the only way back.
+            startActivity(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
+        render()
+    }
+
+    companion object {
+        private const val REQ_MIC = 1
+        private const val VISIBLE_HISTORY = 20
+    }
+}

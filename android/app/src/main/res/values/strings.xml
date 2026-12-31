@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
+    <string name="app_name">Spix</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="back_description">Volver</string>
+    <string name="cancel">Cancelar</string>
+    <string name="a11y_label">Burbuja de dictado de Spix</string>
+    <string name="a11y_description">Muestra una burbuja con un micrófono cuando hay un teclado abierto. Al tocarla graba tu voz, Groq la transcribe con tu clave y Spix escribe el texto en el campo activo. El servicio consulta qué campo de texto tiene el foco y no guarda ni envía el contenido de la pantalla.</string>
+
+    <!-- Main screen -->
+    <string name="usage">Toca la burbuja para grabar y tócala otra vez para escribir el texto. El aspa cancela la grabación. Arrastra la burbuja para moverla. Mantenla pulsada para ocultarla hasta que cierres el teclado.</string>
+    <string name="status_ready">Listo para dictar</string>
+    <string name="status_pending">Hay un dictado sin transcribir</string>
+    <string name="status_bubble_off">La burbuja no se muestra</string>
+    <string name="status_bubble_off_body">El ajuste «Mostrar la burbuja» está apagado.</string>
+    <plurals name="status_steps_left">
+        <item quantity="one">Falta %d paso</item>
+        <item quantity="many">Faltan %d pasos</item>
+        <item quantity="other">Faltan %d pasos</item>
+    </plurals>
+
+    <string name="setup_title">Puesta en marcha</string>
+    <string name="step_groq">Guardar la clave de Groq</string>
+    <string name="step_groq_hint">Es gratuita y se guarda cifrada en el móvil.</string>
+    <string name="step_mic">Permitir el micrófono</string>
+    <string name="step_mic_hint">Se usa solo mientras grabas.</string>
+    <string name="step_a11y">Activar el servicio de accesibilidad</string>
+    <string name="step_a11y_hint">Sirve para mostrar la burbuja y escribir el texto.</string>
+    <string name="action_add_key">Añadir</string>
+    <string name="action_allow">Permitir</string>
+    <string name="action_enable">Activar</string>
+    <string name="restricted_hint">Si Android muestra «Ajuste restringido», abre Ajustes, Aplicaciones, Spix, toca los tres puntos y elige «Permitir ajustes restringidos».</string>
+
+    <string name="history_title">Historial</string>
+    <string name="history_empty_title">Aún no hay dictados</string>
+    <string name="history_empty_body">Para probar, toca el campo de abajo y después la burbuja.</string>
+    <string name="history_off">El historial está apagado. Se activa en Ajustes.</string>
+    <string name="just_now">hace un momento</string>
+    <string name="history_meta_raw">%1$s, sin refinar</string>
+    <string name="action_copy">Copiar</string>
+    <string name="copied">Copiado</string>
+    <string name="clear_history">Borrar historial</string>
+    <string name="clear_history_title">Borrar el historial</string>
+    <string name="clear_history_body">Los dictados guardados en este móvil se borran y no se pueden recuperar.</string>
+    <string name="action_clear">Borrar</string>
+    <string name="try_hint">Prueba el dictado aquí</string>
+
+    <string name="pending_title">Dictado sin transcribir</string>
+    <string name="pending_meta">%1$d s de audio, %2$s\n%3$s</string>
+    <string name="pending_copy_note">Al reintentar, el texto se copia al portapapeles.</string>
+    <string name="pending_busy">Transcribiendo…</string>
+    <string name="pending_retry">Reintentar</string>
+    <string name="pending_discard">Descartar</string>
+    <string name="pending_done">Texto copiado al portapapeles</string>
+
+    <string name="disclosure_title">Uso del servicio de accesibilidad</string>
+    <string name="disclosure_body">Spix usa el servicio de accesibilidad de Android para saber cuándo hay un teclado abierto en un campo de texto y para escribir el texto dictado en ese campo.\n\nNo guarda ni envía el contenido de la pantalla. Del móvil sale solo el audio que grabas al tocar la burbuja, que se envía a Groq con tu clave. Los campos de contraseña se ignoran.</string>
+    <string name="disclosure_accept">Continuar</string>
+    <string name="mic_blocked_title">Micrófono bloqueado</string>
+    <string name="mic_blocked_body">Android no volverá a pedir el permiso. Para dictar, permite el micrófono en los ajustes de la aplicación, en Permisos.</string>
+    <string name="action_open_settings">Abrir ajustes</string>
+    <string name="mic_ready">Micrófono permitido. Ya puedes dictar con la burbuja.</string>
+
+    <!-- Settings -->
+    <string name="sec_groq">Clave de Groq</string>
+    <string name="key_saved">Guardada</string>
+    <string name="key_missing">Falta</string>
+    <string name="groq_body">El audio se envía a Groq con tu clave y a ningún otro servidor. La clave se guarda cifrada en este móvil.</string>
+    <string name="groq_key_hint">gsk_…</string>
+    <string name="action_paste">Pegar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_get_key">Crear una clave en Groq</string>
+    <string name="action_change_key">Cambiar</string>
+    <string name="action_remove_key">Quitar</string>
+    <string name="remove_key_title">Quitar la clave</string>
+    <string name="remove_key_body">Spix no puede dictar hasta que guardes otra clave.</string>
+
+    <string name="sec_dictation">Dictado</string>
+    <string name="language">Idioma</string>
+    <string name="vocabulary">Vocabulario</string>
+    <string name="vocabulary_hint">Nombres, marcas o términos separados por comas</string>
+    <string name="refine_enabled">Refinar el texto</string>
+    <string name="refine_body">Un modelo de texto quita las muletillas, corrige la puntuación y aplica las correcciones que haces al hablar. Los dictados de hasta cuatro palabras se escriben sin refinar.</string>
+    <string name="extra_instructions">Instrucciones de estilo</string>
+    <string name="extra_instructions_hint">Por ejemplo, tutea siempre o usa comillas latinas</string>
+
+    <string name="sec_bubble">Burbuja</string>
+    <string name="service_off">El servicio de accesibilidad está apagado en los ajustes de Android.</string>
+    <string name="bubble_enabled">Mostrar la burbuja</string>
+    <string name="bubble_enabled_hint">Aparece sobre el teclado cuando hay un campo de texto activo.</string>
+    <string name="bubble_size">Tamaño</string>
+    <string name="haptics">Vibración</string>
+
+    <string name="keep_history">Guardar el historial</string>
+    <string name="keep_history_hint">Guarda los últimos dictados en este móvil para copiarlos después. Al apagarlo se borran.</string>
+
+    <string name="sec_more">Más ajustes</string>
+    <string name="stt_model">Modelo de transcripción</string>
+    <string name="refine_model">Modelo de refinado</string>
+    <string name="refine_fallback">Modelo de reserva</string>
+    <string name="refine_guard">Descartar respuestas del modelo</string>
+    <string name="refine_guard_hint">Si el modelo contesta al dictado en vez de limpiarlo, se escribe la transcripción tal cual.</string>
+    <string name="max_duration">Duración máxima de la grabación</string>
+    <string name="prefer_paste">Pegar en vez de escribir</string>
+    <string name="prefer_paste_hint">El texto pasa por el portapapeles y se pega en el campo. Actívalo si en alguna aplicación el texto no aparece.</string>
+    <string name="turn_off">Apagar el servicio de accesibilidad</string>
+    <string name="turn_off_body">Con «Mostrar la burbuja» apagado, el servicio no recibe eventos. Si lo apagas aquí, las demás aplicaciones dejan de detectar un servicio de accesibilidad activo. Se vuelve a activar desde la pantalla principal.</string>
+    <string name="free_tier_note">Groq limita las peticiones por minuto y por día de cada modelo. Cada dictado gasta una petición de transcripción y otra de refinado, y Groq cuenta 10 s de audio como mínimo. Si un modelo llega a su límite, Spix usa el otro. Los límites de tu cuenta están en console.groq.com.</string>
+    <string name="privacy_body">El historial se guarda solo en este móvil. El audio se envía a Groq con tu clave y a ningún otro servidor.</string>
+    <string name="version">Versión %1$s. Basada en FreeFlow, de Zach Latta, con licencia MIT.</string>
+</resources>

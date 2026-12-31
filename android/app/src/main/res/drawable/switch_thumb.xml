@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 24dp disc with a check or a cross. It is wider than its 21dp slot on purpose (see switch_track). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:width="21dp" android:height="32dp">
+                <shape><solid android:color="#00000000" /></shape>
+            </item>
+            <item android:width="24dp" android:height="24dp" android:gravity="center">
+                <shape android:shape="oval"><solid android:color="@color/on_accent" /></shape>
+            </item>
+            <item android:width="16dp" android:height="16dp" android:gravity="center" android:drawable="@drawable/switch_on" />
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:width="21dp" android:height="32dp">
+                <shape><solid android:color="#00000000" /></shape>
+            </item>
+            <item android:width="24dp" android:height="24dp" android:gravity="center">
+                <shape android:shape="oval"><solid android:color="@color/outline" /></shape>
+            </item>
+            <item android:width="16dp" android:height="16dp" android:gravity="center" android:drawable="@drawable/switch_off" />
+        </layer-list>
+    </item>
+</selector>
