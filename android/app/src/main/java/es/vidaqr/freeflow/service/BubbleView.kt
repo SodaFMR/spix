@@ -78,7 +78,6 @@ internal class BubbleView(context: Context, private val look: Look) : View(conte
                 buttons = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
             }
             if (value == State.IDLE) phase = 1f
-            away = false
             describe()
             move(value != State.IDLE)
         }
@@ -173,7 +172,7 @@ internal class BubbleView(context: Context, private val look: Look) : View(conte
 
     private val drawNow = Runnable {
         val s = surface
-        if (s == null) invalidate() else s.draw(LIGHT) { paint(LIGHT, it) }
+        if (away) Unit else if (s == null) invalidate() else s.draw(LIGHT) { paint(LIGHT, it) }
     }
 
     /** Several changes at once end up in one picture. */
@@ -193,8 +192,9 @@ internal class BubbleView(context: Context, private val look: Look) : View(conte
             if (field == value) return
             field = value
             removeCallbacks(comeBack)
+            if (!value) redraw() // what changed meanwhile
             if (surface == null) invalidate()
-            else if (value || state != State.IDLE || !ValueAnimator.areAnimatorsEnabled()) surface?.alpha(if (value) 0f else 1f)
+            else if (value || !ValueAnimator.areAnimatorsEnabled()) surface?.alpha(if (value) 0f else 1f)
             else {
                 backing = 0f
                 comeBack.run()
@@ -451,7 +451,6 @@ internal class BubbleView(context: Context, private val look: Look) : View(conte
     fun flash(kind: Feedback) {
         if (state != State.IDLE || kind == Feedback.NONE) return
         feedback = kind
-        away = false
         describe()
         redraw()
         removeCallbacks(clearFeedback)

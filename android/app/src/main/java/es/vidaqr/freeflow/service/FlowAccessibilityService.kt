@@ -110,8 +110,16 @@ class FlowAccessibilityService : AccessibilityService() {
     /** Posted when a take starts, to run once it is long enough to be sent: a slip of the finger costs no network. */
     private val warmUpRunnable = Runnable { GroqClient.warmUp() }
     private val editorRunnable = Runnable { readEditor() }
-    /** The keyboard shows the key being pressed at the bubble's place, so the bubble steps aside until the typing stops. */
-    private val typingOver = Runnable { bubble?.away = false }
+    /**
+     * The keyboard shows the key being pressed at the bubble's place, so the bubble steps aside until the typing stops
+     * and nothing is shown there any more.
+     */
+    private val typingOver = object : Runnable {
+        var looks = 0
+        override fun run() {
+            if (looks-- > 0 && isKeyShown()) main.postDelayed(this, KEY_SHOWN_MS) else bubble?.away = false
+        }
+    }
 
     // Strong reference: SharedPreferences only keeps listeners weakly.
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -499,6 +507,21 @@ class FlowAccessibilityService : AccessibilityService() {
         return Inside(window.id, ime, frame, find(GBOARD_MIC), find(GBOARD_ROW)).also { imeInside = it }
     }
 
+    /**
+     * The other characters of a key that is held, at the bubble's place. They hang from the root of Gboard's window, next
+     * to the keyboard itself.
+     */
+    private fun isKeyShown(): Boolean {
+        val lp = params ?: return false
+        val width = ime?.width() ?: return false
+        val root = imeWindow?.root ?: return false
+        val r = Rect()
+        return (0 until root.childCount.coerceAtMost(8)).any { i ->
+            root.getChild(i)?.getBoundsInScreen(r) ?: return@any false
+            r.width() < width && r.intersects(lp.x, lp.y, lp.x + lp.width, lp.y + lp.height)
+        }
+    }
+
     /** Room kept around the centre of the button, a little more than its radius. */
     private fun reach(view: BubbleView) = (view.diameterPx * 0.8f).roundToInt()
 
@@ -549,18 +572,23 @@ class FlowAccessibilityService : AccessibilityService() {
         private var downRawY = 0f
         private var startX = 0
         private var startY = 0
+        private var wasAway = false
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             val view = v as BubbleView
             val lp = params ?: return false
             val slop = ViewConfiguration.get(v.context).scaledTouchSlop
             when (e.actionMasked) {
-                MotionEvent.ACTION_OUTSIDE -> if (state == BubbleView.State.IDLE) {
+                MotionEvent.ACTION_OUTSIDE -> if (imeVisible) {
                     view.away = true
                     main.removeCallbacks(typingOver)
+                    typingOver.looks = KEY_SHOWN_LOOKS
                     main.postDelayed(typingOver, TYPING_MS)
                 }
                 MotionEvent.ACTION_DOWN -> {
+                    wasAway = view.away
+                    main.removeCallbacks(typingOver)
+                    view.away = false
                     downRawX = e.rawX; downRawY = e.rawY
                     startX = lp.x; startY = lp.y
                     longPressed = false
@@ -589,7 +617,8 @@ class FlowAccessibilityService : AccessibilityService() {
                     } else if (!longPressed && isInside(v, e)) {
                         when {
                             state != BubbleView.State.RECORDING || view.isOnTick(e.x) -> view.performClick() // → onBubbleTap(), same path as TalkBack's double tap
-                            view.isOnCross(e.x) -> cancelRecording()
+                            // Nobody can mean to discard with a cross that couldn't be seen: that tap only brings it back.
+                            view.isOnCross(e.x) -> if (!wasAway) cancelRecording()
                         }
                     }
                 }
@@ -962,8 +991,10 @@ class FlowAccessibilityService : AccessibilityService() {
         private const val MIC_SIZE_DP = 36
         /** Gboard's own buttons at the ends of its strip. */
         private const val STRIP_INSET_DP = 23
-        /** Long enough to pick one of the other characters of a key. */
         private const val TYPING_MS = 1500L
+        private const val KEY_SHOWN_MS = 300L
+        /** In case some keyboard always has something at the bubble's place. */
+        private const val KEY_SHOWN_LOOKS = 15
         private const val NO_WINDOW = -1
         private const val EDITOR_WAIT_MS = 350L
         private const val EDITOR_ASKS = 3
