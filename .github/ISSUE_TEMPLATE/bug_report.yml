@@ -1,0 +1,33 @@
+name: Report a problem
+description: Something does not work, or the bubble is not where it should be
+labels: [bug]
+body:
+  - type: textarea
+    id: phone
+    attributes:
+      label: Phone
+      description: >-
+        The app fills this in from Settings, “Report a problem”. If you write it by hand, give the version of Spix, the
+        brand and model of the phone, the version of Android and the keyboard.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: Include the app you were writing in, and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open …
+        2. Tap …
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots or video
+      description: This page is public. Cover messages, names and numbers first.
