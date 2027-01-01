@@ -105,6 +105,8 @@
     <string name="just_now">hace un momento</string>
     <string name="history_meta_raw">%1$s, sin refinar</string>
     <string name="action_copy">Copiar</string>
+    <string name="show_raw">Ver sin refinar</string>
+    <string name="show_clean">Ver refinado</string>
     <string name="copied">Copiado</string>
     <string name="clear_history">Borrar historial</string>
     <string name="clear_history_title">Borrar el historial</string>

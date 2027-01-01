@@ -86,7 +86,7 @@ class DictationPipeline(context: Context) {
             // Before the history, which is what the statistics start from.
             if (settings.statistics) Stats(app).record(TranscriptText.wordCount(text), audioMs)
             if (settings.keepHistory) {
-                history.add(History.Item(System.currentTimeMillis(), text, model))
+                history.add(History.Item(System.currentTimeMillis(), text, model, raw.trim().takeIf { it != text }))
             }
             return Outcome.Text(text, note)
         } catch (e: GroqException) {

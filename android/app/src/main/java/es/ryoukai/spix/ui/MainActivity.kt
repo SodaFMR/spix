@@ -44,7 +44,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * Status line, then whatever needs attention: the setup steps, a failed dictation or the bubble being off. Then the
- * statistics and the recent dictations, newest first; a tap copies one. A fixed dock holds a field to try the bubble.
+ * statistics and the recent dictations, newest first; a tap copies one as it is shown. A fixed dock holds a field to try the bubble.
  * Everything is re-read on resume and after a dictation; nothing here updates in the background.
  */
 class MainActivity : PaletteActivity() {
@@ -343,12 +343,26 @@ class MainActivity : PaletteActivity() {
         items.forEachIndexed { i, item ->
             val row = layoutInflater.inflate(R.layout.row_history, list, false)
             styleCell(row, i, items.size)
-            row.findViewById<TextView>(R.id.historyText).text = item.text
+            val text = row.findViewById<TextView>(R.id.historyText)
+            text.text = item.text
+            if (item.raw != null) row.findViewById<Button>(R.id.historySwap).apply {
+                visibility = View.VISIBLE
+                val gap = resources.getDimensionPixelSize(R.dimen.cell_gap)
+                row.setPadding(row.paddingLeft, row.paddingTop, row.paddingRight, gap)
+                (row.findViewById<View>(R.id.historyLine).layoutParams as LinearLayout.LayoutParams).topMargin = -4 * gap
+                setText(R.string.show_raw)
+                text.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // so that TalkBack reads it when it changes
+                setOnClickListener {
+                    val raw = text.text != item.raw
+                    text.text = if (raw) item.raw else item.text
+                    setText(if (raw) R.string.show_clean else R.string.show_raw)
+                }
+            }
             val ago = ago(item.time)
             row.findViewById<TextView>(R.id.historyMeta).text =
                 if (item.refinedBy == null) getString(R.string.history_meta_raw, ago) else ago
             row.setOnClickListener {
-                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Spix", item.text))
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Spix", text.text))
                 // Android 13+ shows its own confirmation.
                 if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
             }

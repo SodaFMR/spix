@@ -133,6 +133,18 @@
         <item name="android:paddingEnd">12dp</item>
     </style>
 
+    <!-- A button in a line of text. Its 48 dp take up the padding under that line. -->
+    <style name="BtnInline">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/btn_text</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
     <style name="BtnDanger" parent="Btn">
         <item name="android:textColor">@color/warn</item>
     </style>

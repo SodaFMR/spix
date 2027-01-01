@@ -103,6 +103,8 @@
     <string name="just_now">just now</string>
     <string name="history_meta_raw">%1$s, not cleaned up</string>
     <string name="action_copy">Copy</string>
+    <string name="show_raw">See original</string>
+    <string name="show_clean">See cleaned up</string>
     <string name="copied">Copied</string>
     <string name="clear_history">Clear history</string>
     <string name="clear_history_title">Clear history</string>
