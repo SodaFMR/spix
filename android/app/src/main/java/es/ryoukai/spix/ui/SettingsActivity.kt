@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
@@ -18,6 +19,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import es.ryoukai.spix.R
+import es.ryoukai.spix.audio.Surroundings
 import es.ryoukai.spix.core.Brand
 import es.ryoukai.spix.core.ModelOptions
 import es.ryoukai.spix.core.Palette
@@ -295,6 +297,9 @@ class SettingsActivity : PaletteActivity() {
             R.id.maxDuration, R.id.maxDurationValue, R.string.max_duration, listOf(30, 60, 120, 300),
             labels(R.array.durations), settings.maxRecordingSec,
         ) { settings.maxRecordingSec = it }
+        toggle(R.id.pauseMusic, hint = R.string.pause_music_hint, value = settings.pauseMusic) { settings.pauseMusic = it }
+        toggle(R.id.headsetMic, hint = R.string.headset_mic_hint, value = settings.headsetMic) { settings.headsetMic = it }
+        findViewById<View>(R.id.headsetMicCell).visibility = if (Build.VERSION.SDK_INT >= Surroundings.HEADSET_SDK) View.VISIBLE else View.GONE
         toggle(R.id.preferPaste, hint = R.string.prefer_paste_hint, value = settings.preferPaste) { settings.preferPaste = it }
         findViewById<View>(R.id.turnOff).setOnClickListener {
             SpixAccessibilityService.instance?.turnOffCompletely()

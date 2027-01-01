@@ -809,6 +809,8 @@ class SpixAccessibilityService : AccessibilityService() {
         try {
             recorder.start(
                 maxDurationMs = settings.maxRecordingSec * 1000,
+                pauseMusic = settings.pauseMusic,
+                headset = settings.headsetMic,
                 onMaxDuration = { stopAndProcess() },
                 onError = { recorderFailed() },
             )

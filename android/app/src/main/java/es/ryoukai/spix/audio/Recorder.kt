@@ -1,6 +1,7 @@
 package es.ryoukai.spix.audio
 
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
@@ -19,22 +20,32 @@ class Recorder(private val context: Context) {
     private var file: File? = null
     private var startedAt = 0L
     private var peak = 0
+    private val surroundings = Surroundings(context)
 
     val isRecording: Boolean get() = recorder != null
 
     /**
+     * @param pauseMusic whether what is playing stops until the recording ends.
+     * @param headset whether to use the microphone of a Bluetooth headset, if there is one.
      * @param onMaxDuration invoked (main thread) when [maxDurationMs] is reached.
      * @param onError invoked when the media server fails mid-take (the take is then unusable).
      * @throws Exception if no audio source could be started (e.g. a call holds the mic).
      */
-    fun start(maxDurationMs: Int, onMaxDuration: () -> Unit, onError: () -> Unit) {
+    fun start(maxDurationMs: Int, pauseMusic: Boolean, headset: Boolean, onMaxDuration: () -> Unit, onError: () -> Unit) {
         check(recorder == null) { "already recording" }
         val out = File(context.cacheDir, "dictation-${System.currentTimeMillis()}.m4a")
         // VOICE_RECOGNITION is tuned for ASR, but some OEMs reject it (sometimes only at start()); MIC always exists.
+        if (pauseMusic) surroundings.pauseMusic()
+        val mic = if (headset) surroundings.useHeadset() else null
         val r = try {
-            startWith(MediaRecorder.AudioSource.VOICE_RECOGNITION, out, maxDurationMs)
+            try {
+                startWith(MediaRecorder.AudioSource.VOICE_RECOGNITION, out, maxDurationMs, mic)
+            } catch (e: Exception) {
+                startWith(MediaRecorder.AudioSource.MIC, out, maxDurationMs, mic)
+            }
         } catch (e: Exception) {
-            startWith(MediaRecorder.AudioSource.MIC, out, maxDurationMs)
+            surroundings.restore()
+            throw e
         }
         r.setOnInfoListener { _, what, _ ->
             if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) onMaxDuration()
@@ -46,7 +57,7 @@ class Recorder(private val context: Context) {
         startedAt = SystemClock.elapsedRealtime()
     }
 
-    private fun startWith(source: Int, out: File, maxDurationMs: Int): MediaRecorder {
+    private fun startWith(source: Int, out: File, maxDurationMs: Int, mic: AudioDeviceInfo?): MediaRecorder {
         val r = create()
         try {
             r.setAudioSource(source)
@@ -58,6 +69,7 @@ class Recorder(private val context: Context) {
             r.setMaxDuration(maxDurationMs)
             r.setOutputFile(out.absolutePath)
             r.prepare()
+            if (mic != null && Build.VERSION.SDK_INT >= 28) r.setPreferredDevice(mic)
             r.start()
             return r
         } catch (e: Exception) {
@@ -82,6 +94,7 @@ class Recorder(private val context: Context) {
         val duration = SystemClock.elapsedRealtime() - startedAt
         val ok = runCatching { r.stop() }.isSuccess // throws if stopped before any data was written
         r.release()
+        surroundings.restore()
         recorder = null
         file = null
         if (!ok || f == null || !f.exists() || f.length() == 0L) {
@@ -96,6 +109,7 @@ class Recorder(private val context: Context) {
         val r = recorder ?: return
         runCatching { r.stop() }
         r.release()
+        surroundings.restore()
         recorder = null
         file?.delete()
         file = null

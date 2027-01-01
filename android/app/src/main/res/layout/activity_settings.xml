@@ -408,6 +408,26 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/pauseMusicCell"
+                style="@style/CellMid">
+
+                <Switch
+                    android:id="@+id/pauseMusic"
+                    style="@style/Toggle"
+                    android:text="@string/pause_music" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/headsetMicCell"
+                style="@style/CellMid">
+
+                <Switch
+                    android:id="@+id/headsetMic"
+                    style="@style/Toggle"
+                    android:text="@string/headset_mic" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/preferPasteCell"
                 style="@style/CellBottom">
 

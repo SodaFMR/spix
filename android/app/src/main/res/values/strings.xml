@@ -173,6 +173,10 @@
     <string name="refine_guard">Discard replies from the model</string>
     <string name="refine_guard_hint">If the model answers the dictation instead of cleaning it up, the transcript is typed as it is.</string>
     <string name="max_duration">Maximum recording length</string>
+    <string name="pause_music">Pause music while recording</string>
+    <string name="pause_music_hint">Music and videos stop while you record and go on when you finish.</string>
+    <string name="headset_mic">Record with a Bluetooth headset</string>
+    <string name="headset_mic_hint">Uses the headset’s microphone when one is connected. It takes a moment to start, and the connection uses more battery.</string>
     <string name="prefer_paste">Paste instead of typing</string>
     <string name="prefer_paste_hint">The text goes through the clipboard and is pasted into the field. Turn it on if the text does not appear in some app.</string>
     <string name="turn_off">Turn off the accessibility service</string>

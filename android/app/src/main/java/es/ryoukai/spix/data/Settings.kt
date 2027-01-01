@@ -105,6 +105,16 @@ class Settings(context: Context) {
         get() = prefs.getInt("max_recording_sec", 120)
         set(v) = prefs.edit().putInt("max_recording_sec", v).apply()
 
+    /** Stop what is playing until the recording ends. */
+    var pauseMusic: Boolean
+        get() = prefs.getBoolean("pause_music", true)
+        set(v) = prefs.edit().putBoolean("pause_music", v).apply()
+
+    /** Record with the microphone of a Bluetooth headset when there is one. */
+    var headsetMic: Boolean
+        get() = prefs.getBoolean("headset_mic", false)
+        set(v) = prefs.edit().putBoolean("headset_mic", v).apply()
+
     var keepHistory: Boolean
         get() = prefs.getBoolean("keep_history", true)
         set(v) = prefs.edit().putBoolean("keep_history", v).apply()
