@@ -1,4 +1,4 @@
-# Spix
+<h1><img src="docs/figures/spix.svg" width="100%" alt="Spix"></h1>
 
 Voice dictation for Android 8 and later. When a keyboard is open, a bubble with a microphone appears on it. Tap it to record your voice, and tap it again to type the text in the active field.
 
@@ -9,7 +9,7 @@ Voice dictation for Android 8 and later. When a keyboard is open, a bubble with 
 </picture>
 </p>
 
-The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 183 kB. The interface is available in English and Spanish.
+The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 195 kB. The interface is available in English and Spanish.
 
 ## The path of a dictation
 
@@ -23,6 +23,8 @@ The app transcribes speech with Groq's Whisper models, and each person uses thei
 The app compresses the voice to AAC and sends it to Groq with the key stored on the phone. Ten seconds of audio take about 33 kB. Whisper large v3 transcribes them. Then gpt-oss-20b removes filler words, fixes the punctuation and applies the corrections made while speaking.
 
 If Whisper large v3 has reached its usage limit or returns a server error, the app repeats the request with the turbo version. Dictations of up to four words are typed without cleanup, so they use a single request.
+
+What is playing stops while the microphone is open and goes on afterwards. This can be turned off in the settings, under “More settings”. The same place has the option to record with the microphone of a Bluetooth headset, on Android 12 and later.
 
 When a dictation fails because of a connection problem or an error at Groq, the phone keeps the last recording for 24 hours. It can be retried from the main screen.
 
@@ -51,7 +53,7 @@ To put it somewhere else, choose “Free” under Position in the app's settings
 
 ## Screens
 
-The screens follow the design of Android 17's Settings app, in light and dark mode. The main screen has the statistics and the latest dictations, and a tap on a dictation copies it.
+The screens follow the design of Android 17's Settings app, in light and dark mode. The main screen has the statistics and the latest dictations, and a tap on a dictation copies it. “See original” shows what Whisper heard, before the cleanup.
 
 The statistics count the words of each day, the words per minute, the dictations and the days in a row with at least one. The time saved is the difference with typing the same words at 40 per minute. They are kept only on the phone, and can be turned off in the settings, which deletes them.
 
@@ -67,14 +69,12 @@ The statistics count the words of each day, the words per minute, the dictations
   <img src="docs/screenshots/colours.webp" width="360" alt="Colour picker of Spix. Twelve microphone buttons, for the phone's colour, grey, red, orange, yellow, lime, green, teal, blue, indigo, violet and pink">
 </p>
 
-Spix uses the phone's colour by default. To choose another one, open “Colour” in the app's settings. It applies to the bubble, the strip and the screens.
+Spix uses the phone's colour by default. To choose another one, open “Colour” in the app's settings. It applies to the bubble, the strip, the screens and the dot of the name at the top of the app.
 
 The phone's colour comes from one of two places:
 
 - **Android 12 and later.** The palette that Android takes from the wallpaper or from the theme.
 - **Earlier versions, and phones whose maker leaves Android's palette unchanged.** The accent colour of the maker's theme. Spix uses the one of its eleven palettes that is closest to it.
-
-[`palettes.py`](android/palettes.py) writes the eleven palettes. To add one, add its hue to that file and to [`Palette.kt`](android/app/src/main/java/es/ryoukai/spix/core/Palette.kt), and its name to the texts.
 
 ## Phones and keyboards
 
@@ -93,7 +93,11 @@ The setup guide and the advice about the battery change with the brand of the ph
 
 On all of them except Pixel and Motorola, the main screen shows once what to change so that the phone does not close Spix. The same steps are in the app's settings, under “If the bubble stops appearing”.
 
-The names and steps for each brand come from the makers' help pages and from other apps' guides, and they change with the version of Android. Spix has been used on a Pixel. The other brands have only been simulated in emulators, with Android 11 and 17. The keyboards tested are Gboard, Android's own keyboard, HeliBoard, AnySoftKeyboard and FlorisBoard. Samsung Keyboard and those of the other brands have not been tested. If something does not match your phone, open an [issue](https://github.com/SodaFMR/spix/issues) with the model and the version of Android.
+The names and steps for each brand come from the makers' help pages and from other apps' guides, and they change with the version of Android. Spix has been used on a Pixel. The other brands have only been simulated in emulators, with Android 11 and 17. The keyboards tested are Gboard, Android's own keyboard, HeliBoard, AnySoftKeyboard and FlorisBoard. Samsung Keyboard and those of the other brands have not been tested. If something does not match your phone, tap “Report a problem” in the app's settings. It opens a form on GitHub with the model and the version of Android already filled in.
+
+## Privacy
+
+The audio goes from the phone to Groq with your key. Spix has no server, no accounts and no usage reports. [PRIVACY.md](PRIVACY.md) lists each thing that leaves the phone and each thing stored on it.
 
 ## Installation
 
@@ -117,11 +121,11 @@ On other brands, the service may be inside another list, and the option in step 
 Play Protect [blocks apps](https://developers.google.com/android/play-protect/warning-dev-guidance) that use the accessibility service when they are downloaded with a browser, a messaging app or a file manager. There are two ways to install Spix:
 
 - **On the phone.** Open Google Play, tap your profile picture, “Play Protect” and the settings icon, and turn off “Scan apps with Play Protect”. Install Spix and turn the scan on again. While it is off, Google does not check the apps you install.
-- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.10.0.apk`. This way is not one of the sources that Play Protect blocks.
+- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-1.0.0.apk`. This way is not one of the sources that Play Protect blocks.
 
 On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/) also stops the installation. It is in Settings, Security and privacy.
 
-The same block can appear when updating. The app explains it in Settings, under “Update Spix”.
+The same block can appear when updating. “Update Spix”, in the app's settings, looks for a new version on GitHub and explains how to install it.
 
 ### If there is another copy
 
@@ -138,11 +142,11 @@ Android rejects the installation if the phone already has a copy signed with ano
 
 With the strip, version 0.8.0 takes 187&nbsp;ms for the same 6 s of recording and 15.1&nbsp;MB of memory.
 
-Version 0.9.0 takes the same as 0.8.1 when both are measured in turns.
+Later versions up to 1.0.0 take the same. Each one is measured in turns with the one before it.
 
 While recording, the light is redrawn about 18 times per second if there is a voice. After about a second of silence nothing is redrawn, and the app only reads the volume of the microphone ten times per second. When the keyboard opens, a light crosses the bubble for half a second. If animations are off or battery saver is on, that light does not appear, and the bubble is only redrawn when the volume changes.
 
-The table counts the CPU time of Spix. Android's own recording services add to that between 200 and 900&nbsp;ms, depending on the run, and about the same in the three versions.
+The table counts the CPU time of Spix. Android's own recording services add to that between 200 and 900&nbsp;ms, depending on the run, and about the same in the three versions. Recording in Opus at 16 kbps, which makes smaller files than the current AAC at 24 kbps, doubles the work of Android's encoder, from about 75 to 145&nbsp;ms for the same 6 s. For that reason Spix uses AAC.
 
 The measurements were taken in an Android emulator, with a simulated voice and the published kind of build. The figures in earlier versions of this page came from debug builds, which use more memory and CPU. Battery use on a phone has not been measured.
 
@@ -152,11 +156,10 @@ The code is in [`android`](android). Building it requires JDK 17 and the Android
 
 ```sh
 cd android
-./gradlew testDebugUnitTest lintDebug
 ./gradlew assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/release/app-release.apk`. If there is no `keystore.properties`, Gradle signs it with the computer's debug key. An APK built on another computer has a different signature, and Android does not accept it as an update.
+The APK is written to `app/build/outputs/apk/release/app-release.apk`. If there is no `keystore.properties`, Gradle signs it with the computer's debug key, and Android does not accept it as an update of the published one.
 
 | Package | Contents |
 | :-- | :-- |
@@ -168,31 +171,19 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. If there 
 | `service` | Accessibility service, bubble and text entry |
 | `ui` | Screens |
 
-The app depends only on the Kotlin standard library. The interface texts are in [`values/strings.xml`](android/app/src/main/res/values/strings.xml) and the Spanish translation is in [`values-es/strings.xml`](android/app/src/main/res/values-es/strings.xml). To add a language, copy the first file to a `values-<code>` folder and translate it.
-
-The figures on this page are generated with [`docs/figures/generate.py`](docs/figures/generate.py).
-
-Bug reports and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). Before opening a pull request, run the tests and lint with the commands above. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+The app depends only on the Kotlin standard library. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to test a change, add a language or a colour, and generate the figures on this page.
 
 ## Versions
 
-Each version has a tag in Git.
+The [changelog](CHANGELOG.md) lists what each version brings. Each one has a tag in Git and an APK in [Releases](https://github.com/SodaFMR/spix/releases).
 
-| Version | Contents |
-| :-- | :-- |
-| [`v0.1.0`](https://github.com/SodaFMR/spix/tree/v0.1.0) | Original code, under the name FreeFlow |
-| [`v0.2.0`](https://github.com/SodaFMR/spix/compare/v0.1.0...v0.2.0) | Bubble with more states, retry for failed dictations and theme colours |
-| [`v0.3.0`](https://github.com/SodaFMR/spix/compare/v0.2.0...v0.3.0) | The name Spix, screens with the Android 17 design and a bubble with relief |
-| [`v0.4.0`](https://github.com/SodaFMR/spix/compare/v0.3.0...v0.4.0) | Interface in English and Spanish, and the repository in English |
-| [`v0.5.0`](https://github.com/SodaFMR/spix/compare/v0.4.0...v0.5.0) | Bubble with the light of HiLight, and the MIT license |
-| [`v0.6.0`](https://github.com/SodaFMR/spix/compare/v0.5.0...v0.6.0) | Bubble fixed on the keyboard's microphone, and steps for the parts of the setup that Android blocks |
-| [`v0.7.0`](https://github.com/SodaFMR/spix/compare/v0.6.0...v0.7.0) | Strip of light in the style of Gboard's voice typing, and a bubble that moves with the keyboard |
-| [`v0.8.0`](https://github.com/SodaFMR/spix/compare/v0.7.0...v0.8.0) | Recording with a single button, light that rises with the voice, and lower CPU use |
-| [`v0.8.1`](https://github.com/SodaFMR/spix/compare/v0.8.0...v0.8.1) | The bubble also makes room for Gboard's key previews while recording, and while a key is held |
-| [`v0.9.0`](https://github.com/SodaFMR/spix/compare/v0.8.1...v0.9.0) | Choice of colour, the accent colour of any phone, other keyboards, and setup steps for each brand |
-| [`v0.10.0`](https://github.com/SodaFMR/spix/compare/v0.9.0...v0.10.0) | Statistics on the main screen |
+Since 1.0.0 the app is called `es.ryoukai.spix` inside Android and is signed with its own key. Earlier versions were `es.vidaqr.freeflow`, so 1.0.0 does not install over them. Uninstall the old one first.
 
-All versions share the internal identifier `es.ryoukai.spix`, so each one installs as an update of the previous one if it is signed with the same key.
+To check that an APK is the published one, compare the SHA-256 of its certificate, which `apksigner verify --print-certs` shows:
+
+```
+becbf3e781c2452bbd49edb0580deecad1df9032cedbbf31b85a8e72f6c8b9c1
+```
 
 ## Origin and license
 
