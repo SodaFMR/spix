@@ -73,7 +73,6 @@ class MainActivity : PaletteActivity() {
         setupStep(R.id.stepA11y, 2, R.drawable.ic_accessibility, R.string.step_a11y, R.string.step_a11y_hint, R.string.action_enable) {
             turnOnAccessibility(settings)
         }
-        bindUnlock()
         bindCare()
         findViewById<Button>(R.id.pendingRetry).setOnClickListener { retryPending() }
         findViewById<Button>(R.id.pendingDiscard).setOnClickListener {
@@ -123,7 +122,7 @@ class MainActivity : PaletteActivity() {
         renderCare(ready, a11y)
         renderPending(pending)
         val stats = renderStats()
-        val items = renderHistory(ready)
+        val items = renderHistory(ready, awaiting = !stats && settings.statistics)
         findViewById<View>(R.id.tryField).isActivated = calm && items == 0 && settings.keepHistory
         // With little to show, it sits at the bottom, next to the field, and ends with the step that comes next.
         val little = !stats && items == 0
@@ -148,18 +147,6 @@ class MainActivity : PaletteActivity() {
             setText(action)
             contentDescription = "${getString(action)}. ${getString(label)}"
             setOnClickListener { onClick() }
-        }
-    }
-
-    /** The way round Android's block on apps that don't come from a store. See [unlockStep]. */
-    private fun bindUnlock() {
-        fillGuide(R.id.unlockSteps, R.array.unlock_steps)
-        show(R.id.unlockOtherBrands, brand != Brand.GOOGLE)
-        findViewById<TextView>(R.id.unlockOtherBrands).text =
-            serviceGroup()?.let { getString(R.string.unlock_this_brand, getString(it)) } ?: getString(R.string.unlock_other_brands)
-        findViewById<View>(R.id.openAppInfo).setOnClickListener {
-            settings.a11yStep = Settings.A11Y_INFO
-            openAppInfo()
         }
     }
 
@@ -195,19 +182,35 @@ class MainActivity : PaletteActivity() {
         findViewById<Button>(R.id.careInfo).emphasize(!again)
     }
 
-    private fun renderUnlock(step: Int) {
-        val list = findViewById<LinearLayout>(R.id.unlockSteps)
-        for (i in 0 until list.childCount) {
-            val row = list.getChildAt(i)
-            val now = i == step
-            row.findViewById<TextView>(R.id.guideNumber).apply {
-                backgroundTintList = ColorStateList.valueOf(getColor(if (now) R.color.accent else R.color.tonal))
-                setTextColor(getColor(if (now) R.color.on_accent else R.color.on_tonal))
-            }
-            row.findViewById<TextView>(R.id.guideText).setTextColor(getColor(if (now) R.color.text else R.color.text2))
-            row.stateDescriptionCompat(getString(if (i < step) R.string.step_done else R.string.step_pending))
+    /** The way round Android's block on apps that don't come from a store, one step at a time. See [unlockStep]. */
+    private fun renderUnlock(step: Int, next: Boolean) {
+        show(R.id.unlock, step >= 0)
+        if (step < 0) return
+        val info = step == 1
+        findViewById<TextView>(R.id.unlockStep).text = getString(R.string.unlock_step, step + 1)
+        findViewById<TextView>(R.id.unlockText).text = resources.getStringArray(R.array.unlock_steps)[step]
+        show(R.id.unlockBrand, brand != Brand.GOOGLE)
+        findViewById<TextView>(R.id.unlockBrand).text = when {
+            info -> getString(R.string.unlock_option)
+            else -> serviceGroup()?.let { getString(R.string.unlock_this_brand, getString(it)) } ?: getString(R.string.unlock_other_brands)
         }
-        findViewById<Button>(R.id.openAppInfo).emphasize(step == 1)
+        findViewById<View>(R.id.unlockBack).apply {
+            visibility = if (step > 0) View.VISIBLE else View.INVISIBLE // it keeps its height
+            setOnClickListener {
+                settings.a11yStep = if (info) Settings.A11Y_AGAIN else Settings.A11Y_TRIED
+                render()
+            }
+        }
+        findViewById<Button>(R.id.unlockGo).apply {
+            setText(if (info) R.string.action_app_info else R.string.action_open_a11y)
+            emphasize(next)
+            setOnClickListener {
+                if (info) {
+                    settings.a11yStep = Settings.A11Y_INFO
+                    openAppInfo()
+                } else turnOnAccessibility(settings)
+            }
+        }
     }
 
     /** One filled button on screen: the one that comes next. */
@@ -221,8 +224,7 @@ class MainActivity : PaletteActivity() {
         val next = steps.first { !it.second }.first
         // Not before its turn, unless the person has already run into the block.
         val unlock = if (!a11y && (next == R.id.stepA11y || settings.a11yStep != Settings.A11Y_NONE)) unlockStep(this, settings) else -1
-        show(R.id.unlock, unlock >= 0)
-        renderUnlock(unlock)
+        renderUnlock(unlock, next == R.id.stepA11y)
         for ((id, done) in steps) {
             val row = findViewById<View>(id)
             row.findViewById<ImageView>(R.id.stepIcon).apply {
@@ -232,8 +234,9 @@ class MainActivity : PaletteActivity() {
             }
             row.findViewById<TextView>(R.id.stepLabel).setTextColor(getColor(if (done) R.color.text2 else R.color.text))
             row.findViewById<Button>(R.id.stepAction).apply {
-                visibility = if (done) View.GONE else View.VISIBLE
-                emphasize(id == next && !(id == R.id.stepA11y && unlock == 1))
+                // The guide has its own button for each step.
+                visibility = if (done || (id == R.id.stepA11y && unlock >= 0)) View.GONE else View.VISIBLE
+                emphasize(id == next)
             }
             row.stateDescriptionCompat(getString(if (done) R.string.step_done else R.string.step_pending))
         }
@@ -326,8 +329,8 @@ class MainActivity : PaletteActivity() {
 
     // ---- History -------------------------------------------------------------------------------------------
 
-    /** @return how many dictations are on screen. */
-    private fun renderHistory(ready: Boolean): Int {
+    /** @param awaiting the statistics are on and have nothing to show yet. @return how many dictations are on screen. */
+    private fun renderHistory(ready: Boolean, awaiting: Boolean): Int {
         val list = findViewById<LinearLayout>(R.id.historyList)
         list.removeAllViews()
         val items = if (settings.keepHistory) history.load().take(VISIBLE_HISTORY) else emptyList()
@@ -336,8 +339,10 @@ class MainActivity : PaletteActivity() {
         show(R.id.usage, items.isEmpty())
         show(R.id.historyEmpty, items.isEmpty())
         show(R.id.historyEmptyTitle, settings.keepHistory)
-        findViewById<TextView>(R.id.historyEmptyBody)
-            .setText(if (settings.keepHistory) R.string.history_empty_body else R.string.history_off)
+        findViewById<TextView>(R.id.historyEmptyBody).text = listOfNotNull(
+            getString(if (settings.keepHistory) R.string.history_empty_body else R.string.history_off),
+            if (awaiting) getString(R.string.stats_empty) else null,
+        ).joinToString(" ")
 
         val copyAction = AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, getString(R.string.action_copy))
         items.forEachIndexed { i, item ->

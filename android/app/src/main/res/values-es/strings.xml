@@ -31,13 +31,17 @@
     <!-- Android's block on apps that don't come from a store. The quoted names are Android's own. -->
     <string name="unlock_title">Android bloquea este servicio la primera vez</string>
     <string name="unlock_body">Lo hace con las aplicaciones que no se instalan desde Google Play. Se permite en tres pasos.</string>
+    <string name="unlock_step">Paso %1$d de 3</string>
     <string-array name="unlock_steps">
-        <item>Toca «Activar» y después «Burbuja de dictado de Spix» en la lista. Android avisa de que se ha denegado el acceso. Cierra el aviso y vuelve aquí.</item>
-        <item>Abre la información de Spix, toca los tres puntos de arriba y elige «Permitir ajustes restringidos». Android pide tu huella o tu PIN. Si no salen los tres puntos, repite el paso 1.</item>
-        <item>Vuelve aquí, toca «Activar» otra vez, entra en «Burbuja de dictado de Spix» y enciende el interruptor.</item>
+        <item>Toca «Abrir accesibilidad» y después «Burbuja de dictado de Spix». Sale en gris, pero se puede tocar. Android avisa de que se ha denegado el acceso. Ese aviso tiene que salir para poder seguir. Ciérralo y vuelve a Spix.</item>
+        <item>Toca «Abrir la información de Spix». En esa pantalla, toca los tres puntos (⋮) de arriba a la derecha y elige «Permitir ajustes restringidos». Android pide tu huella o tu PIN. Después, vuelve a Spix. Si no salen los tres puntos, repite el paso anterior.</item>
+        <item>Toca «Abrir accesibilidad» y después «Burbuja de dictado de Spix». Enciende el interruptor y acepta el permiso. Si Android vuelve a denegar el acceso, repite el paso anterior.</item>
     </string-array>
-    <string name="unlock_other_brands">Los nombres cambian según la marca del móvil. La lista puede estar en «Aplicaciones descargadas», «Aplicaciones instaladas» o «Servicios instalados», y la opción del paso 2 puede salir al final de la pantalla.</string>
-    <string name="unlock_this_brand">En este móvil, el servicio suele estar en «%1$s». La opción del paso 2 puede salir al final de la pantalla.</string>
+    <string name="unlock_other_brands">Los nombres cambian según la marca del móvil. El servicio puede estar en «Aplicaciones descargadas», «Aplicaciones instaladas» o «Servicios instalados».</string>
+    <string name="unlock_this_brand">En este móvil, el servicio suele estar en «%1$s».</string>
+    <string name="unlock_option">En algunos móviles, la opción sale al final de la pantalla y no en los tres puntos.</string>
+    <string name="action_open_a11y">Abrir accesibilidad</string>
+    <string name="action_step_back">Paso anterior</string>
     <string name="group_installed_apps">Aplicaciones instaladas</string>
     <string name="group_downloaded_apps">Aplicaciones descargadas</string>
     <string name="group_installed_services">Servicios instalados</string>
@@ -102,6 +106,7 @@
     <string name="history_empty_title">Aún no hay dictados</string>
     <string name="history_empty_body">Para probar, toca el campo de abajo y después la burbuja.</string>
     <string name="history_off">El historial está apagado. Se activa en Ajustes.</string>
+    <string name="stats_empty">Las estadísticas salen aquí después del primer dictado.</string>
     <string name="just_now">hace un momento</string>
     <string name="history_meta_raw">%1$s, sin refinar</string>
     <string name="action_copy">Copiar</string>
@@ -256,7 +261,9 @@
     <string name="step_pending">Pendiente</string>
     <string name="service_turned_off">Servicio de accesibilidad apagado</string>
     <string name="disclosure_next">En la lista, activa «%1$s»</string>
+    <string name="disclosure_next_grey">Toca «%1$s», aunque salga en gris</string>
     <string name="disclosure_next_in">Abre «%1$s» y activa «%2$s»</string>
+    <string name="disclosure_next_in_grey">Abre «%1$s» y toca «%2$s», aunque salga en gris</string>
 
     <!-- Same order as Settings.LANGUAGES -->
     <string-array name="languages">

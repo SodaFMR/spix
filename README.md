@@ -9,7 +9,7 @@ Voice dictation for Android 8 and later. When a keyboard is open, a bubble with 
 </picture>
 </p>
 
-The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 195 kB. The interface is available in English and Spanish.
+The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 197 kB. The interface is available in English and Spanish.
 
 ## The path of a dictation
 
@@ -108,11 +108,11 @@ Spix needs a phone with Android 8 or later.
 3. Allow the microphone.
 4. Turn on the accessibility service. The app uses it to know when a keyboard is open and to type the text.
 
-The first time, Android 13 and later deny access to the accessibility service, because the app does not come from a store. The main screen of Spix shows how to allow it, step by step:
+The first time, Android 13 and later deny access to the accessibility service, because the app does not come from a store. The main screen of Spix shows how to allow it, one step at a time, with the button for each step:
 
-1. Tap “Turn on” in Spix and then “Spix dictation bubble” in Android's list. Android says that the app was denied access. Close the message.
-2. Go back to Spix and tap “Open Spix's app info”. Tap the three dots at the top and choose “Allow restricted settings”. The three dots only appear after the refusal in step 1.
-3. Go back to Spix, tap “Turn on” again and turn on the switch.
+1. Tap “Open accessibility” and then “Spix dictation bubble”. It is greyed out, but it can be tapped. Android says that the app was denied access. Close the message and go back to Spix.
+2. Tap “Open Spix's app info”. Tap the three dots at the top right and choose “Allow restricted settings”. That option only appears after the refusal in step 1. Go back to Spix.
+3. Tap “Open accessibility” and then “Spix dictation bubble” again. Turn on the switch and accept the permission.
 
 On other brands, the service may be inside another list, and the option in step 2 may be at the end of the screen. The app gives the name of the list when it knows the brand.
 

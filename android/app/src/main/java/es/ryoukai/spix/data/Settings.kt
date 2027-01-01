@@ -134,6 +134,8 @@ class Settings(context: Context) {
         const val A11Y_INFO = 2
         /** The service has run, so Android no longer restricts it. */
         const val A11Y_DONE = 3
+        /** Went back to the first step of the guide. */
+        const val A11Y_AGAIN = 4
 
         /** Languages offered in the UI: code to English name (the name feeds the cleanup prompt). R.array.languages has the labels, in this order. */
         val LANGUAGES = linkedMapOf(

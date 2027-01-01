@@ -32,13 +32,17 @@
     <!-- Android's block on apps that don't come from a store. The quoted names are Android's own. -->
     <string name="unlock_title">Android blocks this service the first time</string>
     <string name="unlock_body">It does so with apps that are not installed from Google Play. You can allow it in three steps.</string>
+    <string name="unlock_step">Step %1$d of 3</string>
     <string-array name="unlock_steps">
-        <item>Tap “Turn on” and then “Spix dictation bubble” in the list. Android says that the app was denied access. Close the message and come back here.</item>
-        <item>Open Spix’s app info, tap the three dots at the top and choose “Allow restricted settings”. Android asks for your fingerprint or PIN. If the three dots are missing, repeat step 1.</item>
-        <item>Come back here, tap “Turn on” again, open “Spix dictation bubble” and turn on the switch.</item>
+        <item>Tap “Open accessibility” and then “Spix dictation bubble”. It is greyed out, but you can tap it. Android says that the app was denied access. That message has to appear before you can go on. Close it and come back to Spix.</item>
+        <item>Tap “Open Spix’s app info”. On that screen, tap the three dots (⋮) at the top right and choose “Allow restricted settings”. Android asks for your fingerprint or PIN. Then come back to Spix. If the three dots are missing, repeat the previous step.</item>
+        <item>Tap “Open accessibility” and then “Spix dictation bubble”. Turn on the switch and accept the permission. If Android denies access again, repeat the previous step.</item>
     </string-array>
-    <string name="unlock_other_brands">The names change with the brand of the phone. The list may be under “Downloaded apps”, “Installed apps” or “Installed services”, and the option in step 2 may be at the end of the screen.</string>
-    <string name="unlock_this_brand">On this phone, the service is usually under “%1$s”. The option in step 2 may be at the end of the screen.</string>
+    <string name="unlock_other_brands">The names change with the brand of the phone. The service may be under “Downloaded apps”, “Installed apps” or “Installed services”.</string>
+    <string name="unlock_this_brand">On this phone, the service is usually under “%1$s”.</string>
+    <string name="unlock_option">On some phones, the option is at the end of the screen instead of under the three dots.</string>
+    <string name="action_open_a11y">Open accessibility</string>
+    <string name="action_step_back">Previous step</string>
     <string name="group_installed_apps">Installed apps</string>
     <string name="group_downloaded_apps">Downloaded apps</string>
     <string name="group_installed_services">Installed services</string>
@@ -100,6 +104,7 @@
     <string name="history_empty_title">No dictations yet</string>
     <string name="history_empty_body">To try it, tap the field below and then the bubble.</string>
     <string name="history_off">History is off. You can turn it on in Settings.</string>
+    <string name="stats_empty">The statistics appear here after the first dictation.</string>
     <string name="just_now">just now</string>
     <string name="history_meta_raw">%1$s, not cleaned up</string>
     <string name="action_copy">Copy</string>
@@ -256,6 +261,8 @@
     <string name="service_turned_off">Accessibility service turned off</string>
     <string name="disclosure_next">In the list, turn on “%1$s”</string>
     <string name="disclosure_next_in">Open “%1$s” and turn on “%2$s”</string>
+    <string name="disclosure_next_grey">Tap “%1$s”, even though it is greyed out</string>
+    <string name="disclosure_next_in_grey">Open “%1$s” and tap “%2$s”, even though it is greyed out</string>
 
     <!-- Same order as Settings.LANGUAGES -->
     <string-array name="languages">

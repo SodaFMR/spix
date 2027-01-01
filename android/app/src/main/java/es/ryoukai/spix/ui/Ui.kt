@@ -73,7 +73,9 @@ fun Activity.turnOnAccessibility(settings: AppSettings) {
 }
 
 private fun Activity.openAccessibilitySettings(settings: AppSettings) {
-    if (settings.a11yStep != AppSettings.A11Y_DONE) settings.a11yStep = AppSettings.A11Y_TRIED
+    val grey = unlockStep(this, settings) == 0 // Android greys the row out until the person allows it, and the first tap is what it needs
+    // The last step of the guide stays put if it fails; the person can go back from it.
+    if (settings.a11yStep != AppSettings.A11Y_DONE && settings.a11yStep != AppSettings.A11Y_INFO) settings.a11yStep = AppSettings.A11Y_TRIED
     val me = ComponentName(this, SpixAccessibilityService::class.java).flattenToString()
     // Android's own settings app scrolls to the row with this key and highlights it. Others ignore the extras.
     startActivity(
@@ -82,7 +84,8 @@ private fun Activity.openAccessibilitySettings(settings: AppSettings) {
             .putExtra(":settings:show_fragment_args", Bundle().apply { putString(ROW_KEY, me) }),
     )
     val name = getString(R.string.a11y_label)
-    val hint = serviceGroup()?.let { getString(R.string.disclosure_next_in, getString(it), name) } ?: getString(R.string.disclosure_next, name)
+    val hint = serviceGroup()?.let { getString(if (grey) R.string.disclosure_next_in_grey else R.string.disclosure_next_in, getString(it), name) }
+        ?: getString(if (grey) R.string.disclosure_next_grey else R.string.disclosure_next, name)
     Toast.makeText(this, hint, Toast.LENGTH_LONG).show()
 }
 
@@ -129,6 +132,7 @@ fun unlockStep(context: Context, settings: AppSettings): Int {
     return when (settings.a11yStep) {
         AppSettings.A11Y_DONE -> -1
         AppSettings.A11Y_NONE -> if (fromFile) 0 else -1
+        AppSettings.A11Y_AGAIN -> 0
         AppSettings.A11Y_TRIED -> if (source == PackageInstaller.PACKAGE_SOURCE_STORE) -1 else 1
         else -> 2
     }
