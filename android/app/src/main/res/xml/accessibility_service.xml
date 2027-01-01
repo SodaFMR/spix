@@ -10,4 +10,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/a11y_description"
     android:notificationTimeout="120"
-    android:settingsActivity="es.vidaqr.freeflow.ui.MainActivity" />
+    android:settingsActivity="es.ryoukai.spix.ui.MainActivity" />

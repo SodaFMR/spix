@@ -74,7 +74,7 @@ The phone's colour comes from one of two places:
 - **Android 12 and later.** The palette that Android takes from the wallpaper or from the theme.
 - **Earlier versions, and phones whose maker leaves Android's palette unchanged.** The accent colour of the maker's theme. Spix uses the one of its eleven palettes that is closest to it.
 
-[`palettes.py`](android/palettes.py) writes the eleven palettes. To add one, add its hue to that file and to [`Palette.kt`](android/app/src/main/java/es/vidaqr/freeflow/core/Palette.kt), and its name to the texts.
+[`palettes.py`](android/palettes.py) writes the eleven palettes. To add one, add its hue to that file and to [`Palette.kt`](android/app/src/main/java/es/ryoukai/spix/core/Palette.kt), and its name to the texts.
 
 ## Phones and keyboards
 
@@ -192,7 +192,7 @@ Each version has a tag in Git.
 | [`v0.9.0`](https://github.com/SodaFMR/spix/compare/v0.8.1...v0.9.0) | Choice of colour, the accent colour of any phone, other keyboards, and setup steps for each brand |
 | [`v0.10.0`](https://github.com/SodaFMR/spix/compare/v0.9.0...v0.10.0) | Statistics on the main screen |
 
-All versions share the internal identifier `es.vidaqr.freeflow`, so each one installs as an update of the previous one if it is signed with the same key.
+All versions share the internal identifier `es.ryoukai.spix`, so each one installs as an update of the previous one if it is signed with the same key.
 
 ## Origin and license
 

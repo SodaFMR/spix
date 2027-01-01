@@ -57,7 +57,7 @@
             android:theme="@style/AppTheme.Translucent" />
 
         <service
-            android:name=".service.FlowAccessibilityService"
+            android:name=".service.SpixAccessibilityService"
             android:exported="false"
             android:label="@string/a11y_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

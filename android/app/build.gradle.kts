@@ -13,11 +13,11 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "es.vidaqr.freeflow"
+    namespace = "es.ryoukai.spix"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "es.vidaqr.freeflow"
+        applicationId = "es.ryoukai.spix"
         minSdk = 26
         targetSdk = 36
         versionCode = 11

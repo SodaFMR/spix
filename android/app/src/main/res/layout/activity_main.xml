@@ -247,7 +247,7 @@
                         android:textColor="@color/text"
                         android:textSize="16sp" />
 
-                    <es.vidaqr.freeflow.ui.WeekChartView
+                    <es.ryoukai.spix.ui.WeekChartView
                         android:id="@+id/week"
                         android:layout_width="match_parent"
                         android:layout_height="120dp"
