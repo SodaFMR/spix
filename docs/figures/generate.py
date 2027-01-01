@@ -7,11 +7,12 @@
 The typeface is Google Sans Flex (OFL license, https://fonts.google.com/specimen/Google+Sans+Flex). Text becomes
 paths because an SVG inside <img> cannot load fonts.
 
-The colours of the bubble are read from res/values/colors.xml and res/values-night/colors.xml, and its icons from
-res/drawable. Its proportions are those of Glow.kt and BubbleView.kt. Without animation, each figure shows its complete
-final state. That is what people who reduce motion on their device see.
+The colours are those of the brand, a greyish blue over black, made with android/palettes.py. The icons come from
+res/drawable. The proportions of the bubble are those of Glow.kt and BubbleView.kt. Without animation, each figure shows
+its complete final state. That is what people who reduce motion on their device see.
 
-It also writes the launcher icon, which is the idle bubble: res/drawable/ic_launcher_foreground.xml.
+It also writes two drawings of the app: the launcher icon, which is the idle bubble (res/drawable/ic_launcher_foreground.xml),
+and the name (res/drawable/wordmark.xml), whose dot takes the colours of the app.
 """
 import math
 import random
@@ -24,20 +25,24 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 
 OUT = Path(__file__).parent
+sys.path.insert(0, str(OUT.parent.parent / "android"))
+from palettes import TOKENS, shade  # noqa: E402
 APP = OUT.parent.parent / "android/app/src/main"
 DRAWABLE = APP / "res/drawable"
 
 THEMES = {
-    "dark": dict(bg="#191A17", kb="#1D1E1B", key="#2C2E29", text="#E6E5E0", text2="#ACABA6", accent="#C4C8BA",
-                 on_accent="#3D4237", card="#2B2D28", line="#55564F", touch="#FFFFFF"),
-    "light": dict(bg="#F0EEE9", kb="#E0E0D8", key="#FFFFFF", text="#32332F", text2="#5F5F5B", accent="#5B6055",
-                  on_accent="#F6F9EB", card="#FFFFFF", line="#B3B2AD", touch="#32332F"),
+    "dark": dict(bg="#000000", kb="#16181B", key="#26292E", text="#E4E7EB", text2="#A9AEB5", accent="#BCC8D6",
+                 on_accent="#26313D", card="#24272C", line="#50555C", touch="#FFFFFF"),
+    "light": dict(bg="#EEF0F2", kb="#DEE1E5", key="#FFFFFF", text="#2F3236", text2="#5C6066", accent="#505D6B",
+                  on_accent="#F5F8FC", card="#FFFFFF", line="#AFB3B9", touch="#2F3236"),
 }
 
-for _theme, _folder in (("light", "values"), ("dark", "values-night")):
+HUE, CHROMA = 250, .05
+for _i, (_theme, _folder) in enumerate((("light", "values"), ("dark", "values-night"))):
     _xml = (APP / f"res/{_folder}/colors.xml").read_text(encoding="utf-8")
-    THEMES[_theme] |= {_name.replace("_", ""): f"#{_value}" for _name, _value in
-                       re.findall(r'name="(glow_\d|done|on_done|amber|warn)">#FF([0-9A-F]{6})', _xml)}
+    THEMES[_theme] |= {_name: f"#{_value}" for _name, _value in re.findall(r'name="(amber|warn)">#FF([0-9A-F]{6})', _xml)}
+    THEMES[_theme] |= {_name.replace("_", ""): "#" + shade(HUE, CHROMA, _tones[1 + _i])[3:]
+                       for _name, _tones in TOKENS.items() if _name.startswith(("glow", "done", "on_done"))}
 
 # The large figures carry both themes in one file. In the README, <picture> only chooses by width: when someone pins a
 # theme in their account, GitHub drops the rest of the condition from sources that use prefers-color-scheme.
@@ -60,9 +65,9 @@ class Type:
         self.face = hb.Face(hb.Blob.from_file_path(str(path)))
         self.upem = self.face.upem
 
-    def _shape(self, text, size, wght):
+    def _shape(self, text, size, wght, wdth=100):
         font = hb.Font(self.face)
-        font.set_variations({"wght": wght, "opsz": max(6, min(144, size)), "ROND": 100})
+        font.set_variations({"wght": wght, "wdth": wdth, "opsz": max(6, min(144, size)), "ROND": 100})
         buf = hb.Buffer()
         buf.add_str(text)
         buf.guess_segment_properties()
@@ -580,11 +585,92 @@ def launcher():
 """
 
 
+# ---- Name -----------------------------------------------------------------------------------------------------------
+
+class Name:
+    """"Spix" with the bubble as the dot of the i. Measures in hundredths of the size of the type, from the baseline."""
+    R, GAP, STEP = 14.5, 5, 2.7
+
+    def __init__(self, font):
+        face, buf = font._shape("Sp\u0131x", 144, 640, 104)
+        k, x, self.letters, boxes = 100 / font.upem, 0, "", []
+        for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            pen = SVGPathPen(None, ntos=n)
+            face.draw_glyph_with_pen(info.codepoint, TransformPen(pen, (k, 0, 0, -k, x, 0)))
+            self.letters += pen.getCommands()
+            e = face.get_glyph_extents(info.codepoint)
+            boxes.append((x + e.x_bearing * k, -e.y_bearing * k, x + (e.x_bearing + e.width) * k, -(e.y_bearing + e.height) * k))
+            x += pos.x_advance * k + .8
+        i = boxes[2]
+        self.cx, self.cy = (i[0] + i[2]) / 2, i[1] - self.GAP - self.R
+        self.left, self.right = boxes[0][0], boxes[3][2]
+        self.top, self.bottom = self.cy - self.R, max(b[3] for b in boxes)
+
+    def dots(self):
+        """(x, y, radius) from the centre of the dot. They grow towards the edge, and more towards the right, as in the bubble."""
+        out, rows = [], int(self.R / self.STEP) + 2
+        for row in range(-rows, rows + 1):
+            for col in range(-rows, rows + 1):
+                x, y = self.STEP * (2 * col + row % 2), self.STEP * row
+                far = math.hypot(x, y) / self.R
+                r = self.STEP * .74 * (.12 + .95 * smooth(.1, .95, far) * (.35 + .65 * smooth(-1.1, .9, x / self.R)))
+                if far < 1.15 and r > .16 * self.STEP:
+                    out.append((x, y, r))
+        return out
+
+    def circle(self, x=0., y=0., r=R):
+        return f"M{n(self.cx + x - r)},{n(self.cy + y)}a{n(r)},{n(r)} 0 1,0 {n(2 * r)},0a{n(r)},{n(r)} 0 1,0 {n(-2 * r)},0z"
+
+    def drawable(self):
+        w, h = self.right - self.left, self.bottom - self.top
+        return f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- "Spix" in Google Sans Flex, with the bubble as the dot of the i. Written by docs/figures/generate.py.
+     The paths are long, and Android draws them once. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" xmlns:tools="http://schemas.android.com/tools"
+    android:width="{n(w * .36)}dp" android:height="{n(h * .36)}dp" android:viewportWidth="{n(w)}" android:viewportHeight="{n(h)}"
+    tools:ignore="VectorPath">
+    <group android:translateX="{n(-self.left)}" android:translateY="{n(-self.top)}">
+        <path android:fillColor="@color/text" android:pathData="{self.letters}" />
+        <path android:pathData="{self.circle()}">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="{n(self.cx)}" android:centerY="{n(self.cy)}" android:gradientRadius="{self.R}">
+                    <item android:color="@color/mark_core" android:offset="0" />
+                    <item android:color="@color/mark_body" android:offset="0.5" />
+                    <item android:color="@color/mark_edge" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <group>
+            <clip-path android:pathData="{self.circle()}" />
+            <path android:fillColor="@color/mark_dots" android:pathData="{"".join(self.circle(*d) for d in self.dots())}" />
+        </group>
+    </group>
+</vector>
+"""
+
+    def banner(self, w=1012, h=280):
+        """The head of the README, black in both themes. The dot lights up once."""
+        t, k = THEMES["dark"], 1.5
+        css = "@keyframes light{from{opacity:0}}.light{animation:light 1.4s .5s cubic-bezier(.3,0,.2,1) both}"
+        x = w / 2 - k * (self.left + self.right) / 2
+        # The eye centres the letters, not the descender of the p or the dot
+        y = h / 2 + k * 30
+        stops = "".join(f'<stop offset="{at}" stop-color="{t[c]}" stop-opacity="{o}"/>' for at, c, o in ((0, "glow1", .6), (.5, "glow1", .85), (1, "glow2", 1)))
+        return svg(w, h, "Spix", css, f'<defs><radialGradient id="g">{stops}</radialGradient><clipPath id="o"><path d="{self.circle()}"/></clipPath></defs>'
+                   f'<rect width="{w}" height="{h}" rx="28" fill="{t["bg"]}"/><g transform="translate({n(x)} {n(y)}) scale({k})">'
+                   f'<path fill="{t["text"]}" d="{self.letters}"/><circle cx="{n(self.cx)}" cy="{n(self.cy)}" r="{self.R}" fill="{t["card"]}"/>'
+                   f'<g class="light"><circle cx="{n(self.cx)}" cy="{n(self.cy)}" r="{self.R}" fill="{t["bg"]}"/><circle cx="{n(self.cx)}" cy="{n(self.cy)}" r="{self.R}" fill="url(#g)"/>'
+                   f'<path clip-path="url(#o)" fill="{t["glow4"]}" d="{"".join(self.circle(*d) for d in self.dots())}"/></g></g>')
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     font = Type(sys.argv[1])
-    files = {name: dictation(font, BOTH, cfg) for name, cfg in DICTATION.items()}
+    name = Name(font)
+    (DRAWABLE / "wordmark.xml").write_text(name.drawable(), encoding="utf-8")
+    files = {"spix": name.banner()}
+    files |= {name: dictation(font, BOTH, cfg) for name, cfg in DICTATION.items()}
     files |= {"journey": journey(font, BOTH, wide()), "journey-mobile": journey(font, BOTH, tall())}
     files |= {f"bubble-{s}": state_icon(s) for s in STATES}
     (DRAWABLE / "ic_launcher_foreground.xml").write_text(launcher(), encoding="utf-8")

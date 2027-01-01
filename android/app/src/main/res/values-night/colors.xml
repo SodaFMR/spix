@@ -22,4 +22,7 @@
     <color name="glow_3">#FFB6CDAD</color>
     <color name="glow_4">#FFD2E9C8</color>
     <color name="glow_5">#FFE4FADA</color>
+    <color name="mark">@color/glow_1</color>
+    <color name="mark_edge">@color/glow_2</color>
+    <color name="mark_dots">@color/glow_4</color>
 </resources>

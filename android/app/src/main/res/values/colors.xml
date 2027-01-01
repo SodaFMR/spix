@@ -21,6 +21,11 @@
     <color name="glow_3">#FF9BB293</color>
     <color name="glow_4">#FF819779</color>
     <color name="glow_5">#FF687D61</color>
+    <!-- Light of the dot of the name: its body, its edge and its halftone dots. See drawable/wordmark.xml. -->
+    <color name="mark">@color/glow_3</color>
+    <color name="mark_edge">@color/glow_4</color>
+    <color name="mark_dots">@color/glow_5</color>
+
     <!-- Dynamic from Android 14 only (overridden in -v34) -->
     <color name="warn">#FF9E422C</color>
 
@@ -28,5 +33,5 @@
     <color name="amber">#FF855300</color>
 
     <!-- Launcher icon (the launcher caches it, so it stays static) -->
-    <color name="icon_bg">#FF151513</color>
+    <color name="icon_bg">#FF000000</color>
 </resources>

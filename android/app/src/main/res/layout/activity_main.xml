@@ -23,9 +23,14 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <TextView
-                style="@style/H1"
-                android:text="@string/app_name" />
+            <ImageView
+                style="@style/A11yHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="40sp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/app_name"
+                android:scaleType="fitStart"
+                android:src="@drawable/wordmark" />
 
             <TextView
                 android:id="@+id/status"
