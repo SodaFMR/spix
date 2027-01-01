@@ -9,7 +9,7 @@ Voice dictation for Android 8 and later. When a keyboard is open, a bubble with 
 </picture>
 </p>
 
-The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 173 kB. The interface is available in English and Spanish.
+The app transcribes speech with Groq's Whisper models, and each person uses their own free key. It is written in Kotlin and the APK is 183 kB. The interface is available in English and Spanish.
 
 ## The path of a dictation
 
@@ -51,11 +51,13 @@ To put it somewhere else, choose “Free” under Position in the app's settings
 
 ## Screens
 
-The screens follow the design of Android 17's Settings app, in light and dark mode.
+The screens follow the design of Android 17's Settings app, in light and dark mode. The main screen has the statistics and the latest dictations, and a tap on a dictation copies it.
+
+The statistics count the words of each day, the words per minute, the dictations and the days in a row with at least one. The time saved is the difference with typing the same words at 40 per minute. They are kept only on the phone, and can be turned off in the settings, which deletes them.
 
 <p>
   <img src="docs/screenshots/dictation.webp" width="32%" alt="Recording a dictation in the Messages app, with the cross and the lit button on the keyboard's top row">
-  <img src="docs/screenshots/main.webp" width="32%" alt="Main screen of Spix with the dictation history">
+  <img src="docs/screenshots/main.webp" width="32%" alt="Main screen of Spix, with the words dictated today, a bar chart of the last seven days, the words per minute, the time saved, the dictations and the days in a row. The dictation history is below">
   <img src="docs/screenshots/settings.webp" width="32%" alt="Settings screen of Spix">
 </p>
 
@@ -115,7 +117,7 @@ On other brands, the service may be inside another list, and the option in step 
 Play Protect [blocks apps](https://developers.google.com/android/play-protect/warning-dev-guidance) that use the accessibility service when they are downloaded with a browser, a messaging app or a file manager. There are two ways to install Spix:
 
 - **On the phone.** Open Google Play, tap your profile picture, “Play Protect” and the settings icon, and turn off “Scan apps with Play Protect”. Install Spix and turn the scan on again. While it is off, Google does not check the apps you install.
-- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.9.0.apk`. This way is not one of the sources that Play Protect blocks.
+- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-0.10.0.apk`. This way is not one of the sources that Play Protect blocks.
 
 On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/) also stops the installation. It is in Settings, Security and privacy.
 
@@ -160,7 +162,7 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. If there 
 | :-- | :-- |
 | `audio` | Recording in AAC, 16 kHz, mono |
 | `core` | Text processing and other logic that runs without Android, with unit tests |
-| `data` | Settings, encrypted key, history and pending audio |
+| `data` | Settings, encrypted key, history, statistics and pending audio |
 | `dictation` | Transcription, cleanup and retries |
 | `groq` | HTTP client and usage limits |
 | `service` | Accessibility service, bubble and text entry |
@@ -188,6 +190,7 @@ Each version has a tag in Git.
 | [`v0.8.0`](https://github.com/SodaFMR/spix/compare/v0.7.0...v0.8.0) | Recording with a single button, light that rises with the voice, and lower CPU use |
 | [`v0.8.1`](https://github.com/SodaFMR/spix/compare/v0.8.0...v0.8.1) | The bubble also makes room for Gboard's key previews while recording, and while a key is held |
 | [`v0.9.0`](https://github.com/SodaFMR/spix/compare/v0.8.1...v0.9.0) | Choice of colour, the accent colour of any phone, other keyboards, and setup steps for each brand |
+| [`v0.10.0`](https://github.com/SodaFMR/spix/compare/v0.9.0...v0.10.0) | Statistics on the main screen |
 
 All versions share the internal identifier `es.vidaqr.freeflow`, so each one installs as an update of the previous one if it is signed with the same key.
 
