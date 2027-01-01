@@ -474,7 +474,7 @@
 
             <LinearLayout
                 android:id="@+id/update"
-                style="@style/CellSingle"
+                style="@style/CellTop"
                 android:layout_marginTop="16dp">
 
                 <TextView
@@ -482,8 +482,23 @@
                     android:text="@string/update_title" />
 
                 <TextView
+                    android:id="@+id/updateHint"
                     style="@style/Caption"
+                    android:accessibilityLiveRegion="polite"
                     android:text="@string/update_hint" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/report"
+                style="@style/CellBottom">
+
+                <TextView
+                    style="@style/CellTitle"
+                    android:text="@string/report_title" />
+
+                <TextView
+                    style="@style/Caption"
+                    android:text="@string/report_hint" />
             </LinearLayout>
 
             <TextView

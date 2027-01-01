@@ -15,6 +15,13 @@
     <!-- To record with the microphone of a Bluetooth headset. Android grants it without asking. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- To read the version of the keyboard for the form in "Report a problem". -->
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
+
     <!-- Software drawing for the bubble's window, 50 dp wide and almost always still: no render thread and no GPU
          context for a process that lives all day. The screens turn acceleration back on. -->
     <application

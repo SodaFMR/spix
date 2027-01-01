@@ -1,11 +1,13 @@
 package es.ryoukai.spix.ui
 
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings as AndroidSettings
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.text.style.LineHeightSpan
@@ -23,7 +25,9 @@ import es.ryoukai.spix.audio.Surroundings
 import es.ryoukai.spix.core.Brand
 import es.ryoukai.spix.core.ModelOptions
 import es.ryoukai.spix.core.Palette
+import es.ryoukai.spix.core.Version
 import es.ryoukai.spix.data.History
+import es.ryoukai.spix.data.Releases
 import es.ryoukai.spix.data.SecretStore
 import es.ryoukai.spix.data.Settings
 import es.ryoukai.spix.data.Stats
@@ -32,6 +36,7 @@ import es.ryoukai.spix.groq.GroqException
 import es.ryoukai.spix.service.BubbleView
 import es.ryoukai.spix.service.SpixAccessibilityService
 import java.net.UnknownHostException
+import java.util.Locale
 
 class SettingsActivity : PaletteActivity() {
 
@@ -57,8 +62,9 @@ class SettingsActivity : PaletteActivity() {
         bindMore()
         bindCare()
         bindUpdate()
+        bindReport()
         findViewById<TextView>(R.id.version).text =
-            getString(R.string.version, packageManager.getPackageInfo(packageName, 0).versionName)
+            getString(R.string.version, versionName())
     }
 
     override fun onResume() {
@@ -88,7 +94,7 @@ class SettingsActivity : PaletteActivity() {
         }
         findViewById<Button>(R.id.groqSave).setOnClickListener { saveKey() }
         findViewById<Button>(R.id.groqGetKey).setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://console.groq.com/keys")))
+            open("https://console.groq.com/keys")
         }
         findViewById<Button>(R.id.groqChange).setOnClickListener {
             editingKey = true
@@ -324,17 +330,72 @@ class SettingsActivity : PaletteActivity() {
         }
     }
 
+    private fun bindUpdate() {
+        val row = findViewById<View>(R.id.update)
+        val hint = findViewById<TextView>(R.id.updateHint)
+        row.setOnClickListener {
+            row.isEnabled = false
+            hint.setText(R.string.update_checking)
+            Thread {
+                val latest = runCatching { Releases.latest() }.getOrNull()
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    row.isEnabled = true
+                    hint.setText(R.string.update_hint)
+                    showUpdate(latest)
+                }
+            }.start()
+        }
+    }
+
     /** Updating from the browser runs into the same Play Protect block as the first install. */
-    private fun bindUpdate() = findViewById<View>(R.id.update).setOnClickListener {
+    private fun showUpdate(latest: Version?) {
+        val dialog = AlertDialog.Builder(this).setNegativeButton(R.string.close, null)
+        if (latest != null && latest <= (Version.parse(versionName()) ?: latest)) {
+            dialog.setTitle(R.string.update_none_title).setMessage(getString(R.string.update_none_body, versionName()))
+        } else {
+            dialog.setTitle(if (latest == null) getString(R.string.update_title) else getString(R.string.update_new_title, latest))
+                .setMessage((if (latest == null) getString(R.string.update_failed) + "\n\n" else "") + getString(R.string.update_body))
+                .setPositiveButton(R.string.action_see_latest) { _, _ -> open(Releases.LATEST) }
+        }
+        dialog.show()
+    }
+
+    /** What is needed to look into a fault, shown before anything leaves the phone. */
+    private fun bindReport() = findViewById<View>(R.id.report).setOnClickListener {
+        val facts = facts()
         AlertDialog.Builder(this)
-            .setTitle(R.string.update_title)
-            .setMessage(R.string.update_body)
-            .setPositiveButton(R.string.action_see_latest) { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SodaFMR/spix/releases/latest")))
+            .setTitle(R.string.report_title)
+            .setMessage(getString(R.string.report_body, facts))
+            .setPositiveButton(R.string.action_open_github) { _, _ ->
+                open("https://github.com/SodaFMR/spix/issues/new?template=bug_report.yml&phone=${Uri.encode(facts)}")
+            }
+            .setNeutralButton(R.string.action_copy) { _, _ ->
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Spix", facts))
+                if (Build.VERSION.SDK_INT < 33) toast(R.string.copied) // Android 13+ shows its own confirmation
             }
             .setNegativeButton(R.string.close, null)
             .show()
     }
+
+    /** In English whatever the language of the app, as the rest of the repository. */
+    private fun facts(): String {
+        val keyboard = AndroidSettings.Secure.getString(contentResolver, AndroidSettings.Secure.DEFAULT_INPUT_METHOD).orEmpty().substringBefore('/')
+        val version = runCatching { packageManager.getPackageInfo(keyboard, 0).versionName }.getOrNull()
+        return listOf(
+            "Spix" to versionName(),
+            "Phone" to "${Build.MANUFACTURER} ${Build.MODEL}",
+            "Android" to "${Build.VERSION.RELEASE} (${Build.DISPLAY})",
+            "Language" to Locale.getDefault().toLanguageTag(),
+            "Keyboard" to listOfNotNull(keyboard, version).joinToString(" "),
+            "Service" to if (isAccessibilityServiceEnabled(this)) "on" else "off",
+            "Bubble" to listOf(if (settings.bubbleFree) "free, ${settings.bubbleSizeDp} dp" else "on the microphone", if (settings.bubbleStrip) "strip" else "button").joinToString(", "),
+        ).joinToString("\n") { (name, value) -> "$name: $value" }
+    }
+
+    private fun versionName() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+
+    private fun open(address: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
 
     // ---- Helpers -------------------------------------------------------------------------------------------
 
