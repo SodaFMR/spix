@@ -20,8 +20,8 @@ android {
         applicationId = "es.ryoukai.spix"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.10.0"
+        versionCode = 12
+        versionName = "1.0.0-rc.1"
     }
 
     // The colours to choose from, apart from the rest because there are many folders. See palettes.py.
