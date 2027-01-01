@@ -19,6 +19,8 @@ This version does not install over the earlier ones. Uninstall the old Spix firs
 
 - The app is called `es.ryoukai.spix` inside Android and is signed with its own key.
 - The icon is greyish blue on black.
+- The guide to turn on the accessibility service shows one step at a time, with its button, and says that Android greys out the service until it is allowed.
+- Before the first dictation, the main screen says where the statistics will appear.
 
 ## [0.10.0](https://github.com/SodaFMR/spix/compare/v0.9.0...v0.10.0)
 
