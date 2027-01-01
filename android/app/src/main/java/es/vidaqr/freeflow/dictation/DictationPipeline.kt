@@ -10,6 +10,7 @@ import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.PendingTake
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
+import es.vidaqr.freeflow.data.Stats
 import es.vidaqr.freeflow.groq.Cooldowns
 import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.groq.GroqException
@@ -34,7 +35,7 @@ class DictationPipeline(context: Context) {
 
     /** Consumes [audio]: deleted on success, moved to [PendingTake] on a retryable failure. */
     fun process(audio: File, audioMs: Long): Outcome {
-        val outcome = run(audio)
+        val outcome = run(audio, audioMs)
         if (outcome is Outcome.Failure && outcome.retryable && audio.exists()) {
             PendingTake(app).save(audio, audioMs, outcome.message.text(app))
         } else {
@@ -45,7 +46,7 @@ class DictationPipeline(context: Context) {
 
     private fun fail(message: Message, retryable: Boolean = true) = Outcome.Failure(message, retryable)
 
-    private fun run(audio: File): Outcome {
+    private fun run(audio: File, audioMs: Long): Outcome {
         try {
             val key = secrets.getApiKey() ?: return fail(Message(R.string.error_no_key))
             if (!isOnline(app)) return fail(Message(R.string.error_offline))
@@ -82,6 +83,8 @@ class DictationPipeline(context: Context) {
             }
             if (text.isBlank()) return Outcome.NothingHeard
 
+            // Before the history, which is what the statistics start from.
+            if (settings.statistics) Stats(app).record(TranscriptText.wordCount(text), audioMs)
             if (settings.keepHistory) {
                 history.add(History.Item(System.currentTimeMillis(), text, model))
             }

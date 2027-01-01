@@ -109,6 +109,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("keep_history", true)
         set(v) = prefs.edit().putBoolean("keep_history", v).apply()
 
+    /** Words, pace and days in a row, on the main screen. */
+    var statistics: Boolean
+        get() = prefs.getBoolean("statistics", true)
+        set(v) = prefs.edit().putBoolean("statistics", v).apply()
+
     companion object {
         const val NAME = "settings"
 

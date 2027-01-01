@@ -98,6 +98,22 @@ internal class Dots(width: Int, height: Int, private val pxPerDp: Float, left: F
     }
 }
 
+/** A bar of a chart as pixels, lit from its top as the button from its edge, with dots that get smaller on the way down. */
+fun barGlow(width: Int, height: Int, radius: Float, density: Float, ramp: IntArray): IntArray {
+    val dots = Dots(width, height, density, 0f, 0f, width.toFloat(), height.toFloat())
+    for (k in dots.x.indices) dots.set(k, 1 - 0.8f * Glow.smooth(0f, 64f, dots.y[k] / density), 0.25f)
+    return IntArray(width * height) { i ->
+        val x = i % width + 0.5f
+        val y = i / width + 0.5f
+        val toSide = radius - minOf(x, width - x)
+        val toEnd = radius - minOf(y, height - y)
+        val inside = if (toSide > 0 && toEnd > 0) radius - hypot(toSide, toEnd) else radius - maxOf(toSide, toEnd)
+        val light = 1f - 0.2f * Glow.smooth(0f, 72f, y / density)
+        val alpha = ((inside + 0.5f).coerceIn(0f, 1f) * 255).toInt()
+        (ramp[Glow.step(light + dots.at(i))] and 0xFFFFFF) or (alpha shl 24)
+    }
+}
+
 /** The button: a disc lit from its edge, with dots on one side. [side] is that of the picture, with the disc in the middle. */
 class ChipGlow(val side: Int, radius: Float, density: Float, private val ramp: IntArray) {
     val pixels = IntArray(side * side)

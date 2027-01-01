@@ -302,16 +302,26 @@
 
             <TextView
                 style="@style/SectionTitle"
-                android:text="@string/history_title" />
+                android:text="@string/sec_records" />
 
             <LinearLayout
                 android:id="@+id/keepHistoryCell"
-                style="@style/CellSingle">
+                style="@style/CellTop">
 
                 <Switch
                     android:id="@+id/keepHistory"
                     style="@style/Toggle"
                     android:text="@string/keep_history" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/statisticsCell"
+                style="@style/CellBottom">
+
+                <Switch
+                    android:id="@+id/statistics"
+                    style="@style/Toggle"
+                    android:text="@string/statistics" />
             </LinearLayout>
 
             <TextView

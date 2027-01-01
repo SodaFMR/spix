@@ -7,4 +7,6 @@
     <dimen name="cell_gap">2dp</dimen>
     <dimen name="radius_pill">28dp</dimen>
     <dimen name="chip">40dp</dimen>
+    <dimen name="hero">56sp</dimen>
+    <dimen name="chart_label">14sp</dimen>
 </resources>

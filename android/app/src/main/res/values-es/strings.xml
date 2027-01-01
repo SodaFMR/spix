@@ -75,6 +75,29 @@
         <item>Elige «Sin restricciones».</item>
     </string-array>
 
+    <plurals name="words_today">
+        <item quantity="one">%1$s palabra hoy</item>
+        <item quantity="many">%1$s de palabras hoy</item>
+        <item quantity="other">%1$s palabras hoy</item>
+    </plurals>
+    <string name="words_week">%1$s en 7 días</string>
+    <string name="words_total">%1$s en total</string>
+    <string name="stat_pace">Palabras por minuto</string>
+    <string name="stat_saved">Tiempo ahorrado</string>
+    <plurals name="stat_dictations">
+        <item quantity="one">Dictado</item>
+        <item quantity="many">Dictados</item>
+        <item quantity="other">Dictados</item>
+    </plurals>
+    <plurals name="stat_streak">
+        <item quantity="one">Día seguido</item>
+        <item quantity="many">Días seguidos</item>
+        <item quantity="other">Días seguidos</item>
+    </plurals>
+    <string name="seconds">%1$s s</string>
+    <string name="minutes">%1$s min</string>
+    <string name="hours">%1$s h</string>
+
     <string name="history_title">Historial</string>
     <string name="history_empty_title">Aún no hay dictados</string>
     <string name="history_empty_body">Para probar, toca el campo de abajo y después la burbuja.</string>
@@ -140,6 +163,9 @@
 
     <string name="keep_history">Guardar el historial</string>
     <string name="keep_history_hint">Guarda los últimos dictados en este móvil para copiarlos después. Al apagarlo se borran.</string>
+    <string name="sec_records">Historial y estadísticas</string>
+    <string name="statistics">Estadísticas</string>
+    <string name="statistics_hint">Cuenta las palabras que dictas y las enseña en la pantalla principal. El tiempo ahorrado se compara con escribir 40 palabras por minuto. Al apagarlas se borran.</string>
 
     <string name="sec_more">Más ajustes</string>
     <string name="stt_model">Modelo de transcripción</string>
@@ -158,7 +184,7 @@
     <string name="update_body">Las versiones nuevas se publican en GitHub. Se instalan encima de la actual y conservan la clave y los ajustes.\n\nPlay Protect puede bloquear la instalación porque Spix usa el servicio de accesibilidad y no viene de Google Play. Para instalarla, sigue estos pasos:\n\n1. Abre Google Play, toca tu foto de perfil, «Play Protect» y el icono de ajustes.\n2. Apaga «Analizar aplicaciones con Play Protect».\n3. Instala la versión nueva de Spix.\n4. Vuelve a encender «Analizar aplicaciones con Play Protect».\n\nMientras está apagado, Google no revisa las aplicaciones que instalas.\n\nEn los móviles Samsung, «Bloqueador automático» también impide la instalación. Está en Ajustes, Seguridad y privacidad.</string>
     <string name="action_see_latest">Ver la última versión</string>
     <string name="close">Cerrar</string>
-    <string name="privacy_body">El historial se guarda solo en este móvil. El audio se envía a Groq con tu clave y a ningún otro servidor.</string>
+    <string name="privacy_body">El historial y las estadísticas se guardan solo en este móvil. El audio se envía a Groq con tu clave y a ningún otro servidor.</string>
     <string name="version">Versión %1$s. Basada en FreeFlow, de Zach Latta, con licencia MIT.</string>
 
     <!-- Bubble and notices -->

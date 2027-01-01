@@ -33,6 +33,15 @@ class GlowTest {
         assertEquals(Math.PI * 54 * 54, inside.toDouble(), 250.0)
     }
 
+    @Test fun theBarIsLitFromItsTop() {
+        val w = 110
+        val bar = barGlow(w, 300, 36f, 3f, ramp).toList()
+        assertEquals("a round corner", 0, bar[0] ushr 24)
+        assertEquals(255, bar[150 * w + 55] ushr 24)
+        fun light(rows: IntRange) = rows.flatMap { bar.subList(it * w + 10, it * w + 100) }.map { it and 0xFF }.average()
+        assertTrue(light(40..80) > light(220..260) * 1.2)
+    }
+
     @Test fun theStripRisesWithTheVoiceAndCalmsDown() {
         val strip = StripGlow(640, 66, 1.5f, true, ramp)
         fun speak(voice: Float) = strip.run { repeat(40) { pass(0.05f, voice) }; paint(1f, 1f, voice, -1f); pixels.light() }

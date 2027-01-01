@@ -43,7 +43,7 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- ===== Type: 32 / 22 / 16 / 14sp, two families from the device ===== -->
+    <!-- ===== Type: 56 / 32 / 22 / 16 / 14sp, two families from the device ===== -->
 
     <style name="A11yHeading" />
 

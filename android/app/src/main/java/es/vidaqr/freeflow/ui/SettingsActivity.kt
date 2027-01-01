@@ -24,6 +24,7 @@ import es.vidaqr.freeflow.core.Palette
 import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
+import es.vidaqr.freeflow.data.Stats
 import es.vidaqr.freeflow.groq.GroqClient
 import es.vidaqr.freeflow.groq.GroqException
 import es.vidaqr.freeflow.service.BubbleView
@@ -258,9 +259,15 @@ class SettingsActivity : PaletteActivity() {
 
     // ---- History -------------------------------------------------------------------------------------------
 
-    private fun bindHistory() = toggle(R.id.keepHistory, hint = R.string.keep_history_hint, value = settings.keepHistory) {
-        settings.keepHistory = it
-        if (!it) History(this).clear()
+    private fun bindHistory() {
+        toggle(R.id.keepHistory, hint = R.string.keep_history_hint, value = settings.keepHistory) {
+            settings.keepHistory = it
+            if (!it) History(this).clear()
+        }
+        toggle(R.id.statistics, hint = R.string.statistics_hint, value = settings.statistics) {
+            settings.statistics = it
+            if (!it) Stats(this).clear()
+        }
     }
 
     // ---- More (collapsed: set once or never) ---------------------------------------------------------------

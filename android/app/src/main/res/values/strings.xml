@@ -76,6 +76,26 @@
         <item>Choose “Unrestricted”.</item>
     </string-array>
 
+    <plurals name="words_today">
+        <item quantity="one">%1$s word today</item>
+        <item quantity="other">%1$s words today</item>
+    </plurals>
+    <string name="words_week">%1$s in 7 days</string>
+    <string name="words_total">%1$s in total</string>
+    <string name="stat_pace">Words per minute</string>
+    <string name="stat_saved">Time saved</string>
+    <plurals name="stat_dictations">
+        <item quantity="one">Dictation</item>
+        <item quantity="other">Dictations</item>
+    </plurals>
+    <plurals name="stat_streak">
+        <item quantity="one">Day in a row</item>
+        <item quantity="other">Days in a row</item>
+    </plurals>
+    <string name="seconds">%1$s s</string>
+    <string name="minutes">%1$s min</string>
+    <string name="hours">%1$s h</string>
+
     <string name="history_title">History</string>
     <string name="history_empty_title">No dictations yet</string>
     <string name="history_empty_body">To try it, tap the field below and then the bubble.</string>
@@ -142,6 +162,9 @@
 
     <string name="keep_history">Keep history</string>
     <string name="keep_history_hint">Saves the latest dictations on this phone so you can copy them later. Turning it off deletes them.</string>
+    <string name="sec_records">History and statistics</string>
+    <string name="statistics">Statistics</string>
+    <string name="statistics_hint">Counts the words you dictate and shows them on the main screen. The time saved is compared with typing 40 words per minute. Turning it off deletes them.</string>
 
     <string name="sec_more">More settings</string>
     <string name="stt_model">Transcription model</string>
@@ -160,7 +183,7 @@
     <string name="update_body">New versions are published on GitHub. They install over the current one and keep the key and the settings.\n\nPlay Protect may block the installation because Spix uses the accessibility service and does not come from Google Play. To install it, follow these steps:\n\n1. Open Google Play, tap your profile picture, “Play Protect” and the settings icon.\n2. Turn off “Scan apps with Play Protect”.\n3. Install the new version of Spix.\n4. Turn on “Scan apps with Play Protect” again.\n\nWhile it is off, Google does not check the apps you install.\n\nOn Samsung phones, “Auto Blocker” also stops the installation. It is in Settings, Security and privacy.</string>
     <string name="action_see_latest">See the latest version</string>
     <string name="close">Close</string>
-    <string name="privacy_body">History is stored only on this phone. The audio goes to Groq with your key and to no other server.</string>
+    <string name="privacy_body">The history and the statistics are stored only on this phone. The audio goes to Groq with your key and to no other server.</string>
     <string name="version">Version %1$s. Based on FreeFlow, by Zach Latta, under the MIT license.</string>
 
     <!-- Bubble and notices -->

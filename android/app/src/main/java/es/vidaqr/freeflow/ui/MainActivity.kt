@@ -16,6 +16,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.TextAppearanceSpan
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
@@ -30,6 +33,7 @@ import es.vidaqr.freeflow.data.History
 import es.vidaqr.freeflow.data.PendingTake
 import es.vidaqr.freeflow.data.SecretStore
 import es.vidaqr.freeflow.data.Settings
+import es.vidaqr.freeflow.data.Stats
 import es.vidaqr.freeflow.dictation.DictationPipeline
 import es.vidaqr.freeflow.dictation.Work
 import es.vidaqr.freeflow.groq.GroqClient
@@ -39,9 +43,9 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
- * Status line, then whatever needs attention: the setup steps, a failed dictation or the bubble being off. Otherwise
- * the recent dictations, newest at the bottom next to the thumb; a tap copies one. A fixed dock holds a field to try
- * the bubble and the settings button. Everything is re-read on resume; nothing here updates in the background.
+ * Status line, then whatever needs attention: the setup steps, a failed dictation or the bubble being off. Then the
+ * statistics and the recent dictations, newest first; a tap copies one. A fixed dock holds a field to try the bubble.
+ * Everything is re-read on resume and after a dictation; nothing here updates in the background.
  */
 class MainActivity : PaletteActivity() {
 
@@ -79,10 +83,6 @@ class MainActivity : PaletteActivity() {
         findViewById<Button>(R.id.bubbleOn).setOnClickListener {
             settings.bubbleEnabled = true // the service re-subscribes through its prefs listener
             render()
-        }
-        // Keep the newest dictation next to the dock, also when the keyboard takes half of the list.
-        findViewById<ScrollView>(R.id.scroll).addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) scrollToNewest()
         }
     }
 
@@ -122,18 +122,18 @@ class MainActivity : PaletteActivity() {
         show(R.id.bubbleOffCard, bubbleOff)
         renderCare(ready, a11y)
         renderPending(pending)
+        val stats = renderStats()
         val items = renderHistory(ready)
         findViewById<View>(R.id.tryField).isActivated = calm && items == 0 && settings.keepHistory
-        scrollToNewest()
+        // With little to show, it sits at the bottom, next to the field, and ends with the step that comes next.
+        val little = !stats && items == 0
+        show(R.id.top, little)
+        val scroll = findViewById<ScrollView>(R.id.scroll)
+        scroll.post { scroll.scrollTo(0, if (little) scroll.getChildAt(0).height else 0) }
     }
 
     private fun show(id: Int, visible: Boolean) {
         findViewById<View>(id).visibility = if (visible) View.VISIBLE else View.GONE
-    }
-
-    private fun scrollToNewest() {
-        val scroll = findViewById<ScrollView>(R.id.scroll)
-        scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
     }
 
     // ---- Setup ---------------------------------------------------------------------------------------------
@@ -282,13 +282,55 @@ class MainActivity : PaletteActivity() {
         }
     }
 
+    // ---- Statistics ----------------------------------------------------------------------------------------
+
+    /** @return whether there is anything to show. */
+    private fun renderStats(): Boolean {
+        val s = if (settings.statistics) Stats(this).snapshot().takeIf { it.dictations > 0 } else null
+        show(R.id.stats, s != null)
+        if (s == null) return false
+        val today = s.week.last()
+        val number = count(today)
+        val text = resources.getQuantityString(R.plurals.words_today, plural(today), number)
+        findViewById<TextView>(R.id.wordsToday).text = SpannableString(text).apply {
+            val at = text.indexOf(number)
+            setSpan(TextAppearanceSpan(this@MainActivity, R.style.Type_Title), at, at + number.length, 0)
+            setSpan(AbsoluteSizeSpan(resources.getDimensionPixelSize(R.dimen.hero)), at, at + number.length, 0)
+        }
+        findViewById<WeekChartView>(R.id.week).days = s.week
+        findViewById<TextView>(R.id.wordsWeek).text = getString(R.string.words_week, count(s.week.sum()))
+        findViewById<TextView>(R.id.wordsTotal).text = getString(R.string.words_total, count(s.words))
+        tile(R.id.tilePace, if (s.wordsPerMinute > 0) count(s.wordsPerMinute.toLong()) else "–", getString(R.string.stat_pace))
+        val saved = when {
+            s.wordsPerMinute == 0 -> "–"
+            s.minutesSaved < 1 -> getString(R.string.seconds, count((s.minutesSaved * 60).toLong()))
+            s.minutesSaved < 60 -> getString(R.string.minutes, count(s.minutesSaved.toLong()))
+            else -> getString(R.string.hours, "%,.1f".format(locale, s.minutesSaved / 60))
+        }
+        tile(R.id.tileSaved, saved, getString(R.string.stat_saved))
+        tile(R.id.tileDictations, count(s.dictations), resources.getQuantityText(R.plurals.stat_dictations, plural(s.dictations)))
+        tile(R.id.tileStreak, count(s.streak.toLong()), resources.getQuantityText(R.plurals.stat_streak, plural(s.streak.toLong())))
+        findViewById<View>(R.id.tileDictations).setBackgroundResource(R.drawable.cell_bottom_start)
+        findViewById<View>(R.id.tileStreak).setBackgroundResource(R.drawable.cell_bottom_end)
+        return true
+    }
+
+    private fun tile(id: Int, value: String, label: CharSequence) {
+        val tile = findViewById<View>(id)
+        tile.findViewById<TextView>(R.id.tileValue).text = value
+        tile.findViewById<TextView>(R.id.tileLabel).text = label
+    }
+
+    private fun count(n: Long) = "%,d".format(locale, n)
+    private fun plural(n: Long) = n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
     // ---- History -------------------------------------------------------------------------------------------
 
     /** @return how many dictations are on screen. */
     private fun renderHistory(ready: Boolean): Int {
         val list = findViewById<LinearLayout>(R.id.historyList)
         list.removeAllViews()
-        val items = if (settings.keepHistory) history.load().take(VISIBLE_HISTORY).reversed() else emptyList()
+        val items = if (settings.keepHistory) history.load().take(VISIBLE_HISTORY) else emptyList()
         show(R.id.historyBlock, ready || items.isNotEmpty())
         show(R.id.clearHistory, items.isNotEmpty())
         show(R.id.usage, items.isEmpty())
