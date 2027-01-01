@@ -430,8 +430,9 @@ class SettingsActivity : PaletteActivity() {
             }
             isChecked = value
             setOnCheckedChangeListener { _, checked -> onChange(checked) }
-            // The whole cell toggles, like a row in the phone's settings.
+            // The whole cell toggles, like a row in the phone's settings. TalkBack only stops at the switch, which has the name.
             (parent as View).setOnClickListener { if (isEnabled) toggle() }
+            (parent as View).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     }
 
