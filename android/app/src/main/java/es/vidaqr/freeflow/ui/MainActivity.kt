@@ -7,11 +7,15 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
+import android.icu.util.ULocale
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
-import android.text.format.DateUtils
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
@@ -29,6 +33,10 @@ import es.vidaqr.freeflow.data.Settings
 import es.vidaqr.freeflow.dictation.DictationPipeline
 import es.vidaqr.freeflow.dictation.Work
 import es.vidaqr.freeflow.groq.GroqClient
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * Status line, then whatever needs attention: the setup steps, a failed dictation or the bubble being off. Otherwise
@@ -314,11 +322,14 @@ class MainActivity : PaletteActivity() {
     }
 
     private fun ago(time: Long): String {
-        val now = System.currentTimeMillis()
-        // The system would write "hace 0 minutos".
-        if (now - time < DateUtils.MINUTE_IN_MILLIS) return getString(R.string.just_now)
-        return DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS)
-            .toString().replaceFirstChar { it.lowercase() }
+        val minutes = (System.currentTimeMillis() - time) / 60_000
+        val format = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(locale))
+        fun past(n: Long, unit: RelativeUnit) = format.format(n.toDouble(), Direction.LAST, unit)
+        if (minutes < 1) return getString(R.string.just_now)
+        if (minutes < 60) return past(minutes, RelativeUnit.MINUTES)
+        if (minutes < 24 * 60) return past(minutes / 60, RelativeUnit.HOURS)
+        val days = ChronoUnit.DAYS.between(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
+        return if (days == 1L) format.format(Direction.LAST, AbsoluteUnit.DAY) else past(days, RelativeUnit.DAYS)
     }
 
     /** Rows read as one group: big corners at both ends, small ones between neighbours. */

@@ -18,6 +18,7 @@ import es.vidaqr.freeflow.R
 import es.vidaqr.freeflow.core.Brand
 import es.vidaqr.freeflow.data.Settings as AppSettings
 import es.vidaqr.freeflow.service.FlowAccessibilityService
+import java.util.Locale
 
 /**
  * Edge-to-edge (enforced on targetSdk 35+): the fixed [header] is padded by the status bar; the root takes the sides, the navigation bar and the keyboard.
@@ -84,6 +85,9 @@ private fun Activity.openAccessibilitySettings(settings: AppSettings) {
     val hint = serviceGroup()?.let { getString(R.string.disclosure_next_in, getString(it), name) } ?: getString(R.string.disclosure_next, name)
     Toast.makeText(this, hint, Toast.LENGTH_LONG).show()
 }
+
+/** The one chosen for this app, which Android 13 and later let differ from the phone's. Locale.getDefault() may be either. */
+val Context.locale: Locale get() = resources.configuration.locales[0]
 
 val brand = Brand.of(Build.MANUFACTURER, Build.BRAND)
 
