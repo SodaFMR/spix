@@ -53,8 +53,8 @@ BOTH_CSS = ":root{%s}@media (prefers-color-scheme:dark){:root{%s}}" % tuple(
 EMPHASIZED = "cubic-bezier(.2,0,0,1)"
 
 
-def n(v):
-    s = f"{v:.2f}".rstrip("0").rstrip(".")
+def n(v, digits=2):
+    s = f"{v:.{digits}f}".rstrip("0").rstrip(".")
     return "0" if s in ("-0", "") else s
 
 
@@ -95,8 +95,8 @@ class Type:
 class Timeline:
     """All the animations of a figure share one duration, so they stay in step when they repeat."""
 
-    def __init__(self, total):
-        self.total = total
+    def __init__(self, total, digits=2):
+        self.total, self.digits = total, digits
         self.css = []
 
     def add(self, name, frames, base=""):
@@ -104,7 +104,7 @@ class Timeline:
         out = []
         for frame in frames:
             t, css, ease = (*frame, None)[:3]
-            out.append(f"{n(100 * t / self.total)}%{{{css}{f';animation-timing-function:{ease}' if ease else ''}}}")
+            out.append(f"{n(100 * t / self.total, self.digits)}%{{{css}{f';animation-timing-function:{ease}' if ease else ''}}}")
         self.css.append(f"@keyframes {name}{{{''.join(out)}}}")
         self.css.append(f".{name}{{{base}{';' if base else ''}animation:{name} {n(self.total)}s linear infinite both}}")
 
@@ -119,14 +119,6 @@ class Timeline:
                 frames += [(b, "opacity:1"), (b + fade, "opacity:0")]
         frames.append((self.total, f"opacity:{int(spans[-1][1] >= self.total)}"))
         self.add(name, frames, "opacity:0" if hidden_base else "")
-
-
-def spring(seconds, bounce=0., steps=22):
-    """(second, position) of a spring that goes from 0 to 1. With bounce it passes the end a little and comes back."""
-    z, w = 1 - bounce, 2 * math.pi / seconds
-    wd, end = w * math.sqrt(max(1e-6, 1 - z * z)), seconds * 1.5
-    at = lambda s: 1 - math.exp(-z * w * s) * (math.cos(wd * s) + z * w / wd * math.sin(wd * s))
-    return [(end * i / steps, at(end * i / steps) if i < steps else 1) for i in range(steps + 1)]
 
 
 def svg(w, h, title, css, body):
@@ -660,22 +652,39 @@ class Name:
         """The head of the README, black in both themes. The bubble of the launcher icon is the dot of the i seen
         from up close. It listens, and then the view moves away until the whole name fits. Without animation there is only
         the name."""
-        t, k, tl = THEMES["dark"], 1.5, Timeline(13)
+        t, k, tl = THEMES["dark"], 1.5, Timeline(13, 4)
         x = w / 2 - k * (self.left + self.right) / 2
         # The eye centres the letters, not the descender of the p or the dot
         y = h / 2 + k * 30
         cx, cy, d = x + k * self.cx, y + k * self.cy, 2 * k * self.R
-        shrink, back, far = 2.2, 12, 184 / d
+        zoom, moves = 184 / d, ((2.1, 1.6, False), (11.7, 1.1, True))
 
-        def place(u):
-            return f"transform:translate({n((w / 2 - cx) * (1 - u))}px,{n((h / 2 - cy) * (1 - u))}px) scale({far + (1 - far) * u:.3f})"
-        tl.add("fly", [(0, place(0))] + [(shrink + s, place(u)) for s, u in spring(1.15, .1)] + [(back + s, place(1 - u)) for s, u in spring(.8)] + [(tl.total, place(0))])
-        tl.add("icon", [(0, "opacity:1"), (shrink, "opacity:1", "ease-in-out"), (shrink + .32, "opacity:0"), (back + .05, "opacity:0", "ease-in-out"), (back + .4, "opacity:1"), (tl.total, "opacity:1")], "opacity:0")
-        voice = [0, .3, .85, .5, .2, .7, 1, .6, .25, 0]
-        tl.add("voice", [(.3 + i * .2, f"opacity:{v}", "ease-in-out") for i, v in enumerate(voice)], "opacity:0")
+        def ease(v):
+            """It starts and ends without speed or acceleration, and takes longer to stop than to start."""
+            v = 1 - (1 - v) ** 1.5
+            return v ** 3 * (10 - 15 * v + 6 * v * v)
+
+        def track(name, look, base=""):
+            """[look] gives the css from how far the view has moved, from 0 (the bubble) to 1 (the name), 60 times per second."""
+            frames = [(0, look(0))]
+            for start, seconds, back in moves:
+                steps = round(seconds * 60)
+                frames += [(start + seconds * i / steps, look(1 - ease(i / steps) if back else ease(i / steps))) for i in range(steps + 1)]
+            tl.add(name, frames + [(tl.total, look(0))], base)
+
+        def view(v):
+            # The size changes by the same proportion at each step, and everything moves in a straight line towards one point
+            size = zoom ** (1 - v)
+            at = (size - 1) / (zoom - 1)
+            return f"transform:translate({n((w / 2 - cx) * at, 3)}px,{n((h / 2 - cy) * at, 3)}px) scale({n(size, 5)})"
+        track("fly", view)
+        track("icon", lambda v: f"opacity:{n(1 - smooth(.08, .5, v), 4)}", "opacity:0")
         # The four letters are one piece, in the same view as the dot
-        away, near = "opacity:1;filter:blur(0px)", "opacity:0;filter:blur(5px)"
-        tl.add("name", [(0, near), (shrink + .12, near, "cubic-bezier(.3,0,.3,1)"), (shrink + .95, away), (back, away, "cubic-bezier(.5,0,.8,.6)"), (back + .3, near), (tl.total, near)])
+        track("name", lambda v: f"opacity:{n(smooth(.3, .92, v), 4)};filter:blur({n(5 * (1 - smooth(.3, .95, v)), 3)}px)")
+        voice = [0, .3, .85, .5, .2, .7, 1, .6, .25, 0]
+        tl.add("voice", [(.2 + i * .2, f"opacity:{v}", "ease-in-out") for i, v in enumerate(voice)], "opacity:0")
+        # The dots only go round while there is light
+        tl.add("turn", [(0, "transform:rotate(0deg)"), (2.1, "transform:rotate(189deg)"), (tl.total, "transform:rotate(189deg)")])
 
         stops = "".join(f'<stop offset="{at}" stop-color="{t[c]}" stop-opacity="{o}"/>' for at, c, o in ((0, "glow1", .6), (.5, "glow1", .85), (1, "glow2", 1)))
         dot = (f'<g transform="scale({k}) translate({n(-self.cx)} {n(-self.cy)})"><path fill="{t["bg"]}" d="{self.circle()}"/><path fill="url(#g)" d="{self.circle()}"/>'
@@ -683,7 +692,7 @@ class Name:
         dots = circles(halftone(18, lambda _, far: .3 + .7 * smooth(.25, 1, far), .74))
         light = (f'<g class="voice" transform="scale({n(d / 36)})"><circle r="18" fill="url(#loud)"/>'
                  f'<g mask="url(#side)"><g fill="{BOTH["glow4"]}" clip-path="url(#disc)">{dots}</g></g></g>')
-        css = ":root{%s}" % ";".join(f"--{name}:{t[name]}" for name in ("bg", "text", "glow1", "glow2", "glow3", "glow4")) + MOVES.split("@keyframes pass")[0] + "".join(tl.css)
+        css = ":root{%s}" % ";".join(f"--{name}:{t[name]}" for name in ("bg", "text", "glow1", "glow2", "glow3", "glow4")) + "".join(tl.css)
         return svg(w, h, "Spix", css, f'<defs><radialGradient id="g">{stops}</radialGradient><clipPath id="o"><path d="{self.circle()}"/></clipPath>'
                    f'<clipPath id="page"><rect width="{w}" height="{h}" rx="28"/></clipPath></defs><rect width="{w}" height="{h}" rx="28" fill="{t["bg"]}"/>'
                    f'<g clip-path="url(#page)"><g transform="translate({n(cx)} {n(cy)})"><g class="fly"><g transform="scale({k}) translate({n(-self.cx)} {n(-self.cy)})"><path class="name" fill="{t["text"]}" d="{self.letters}"/></g>{dot}<g class="icon">{chip(0, 0, d, BOTH)}{light}{icon("mic", 0, 0, d * .6, t["text"])}</g></g></g></g>')
