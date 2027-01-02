@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). The dates and the APK of each one are in [Releases](https://github.com/SodaFMR/spix/releases).
 
-## 1.0.0
+## [1.0.0](https://github.com/SodaFMR/spix/compare/v0.10.0...v1.0.0)
 
 This version does not install over the earlier ones. Uninstall the old Spix first, which also deletes its key, history and statistics.
 
