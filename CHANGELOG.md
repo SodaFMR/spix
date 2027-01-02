@@ -14,6 +14,7 @@ This version does not install over the earlier ones. Uninstall the old Spix firs
 - “See original” in the history shows the transcript before the cleanup.
 - “Update Spix” looks for a new version on GitHub.
 - “Report a problem” opens a form on GitHub with the details of the phone.
+- The settings credit varo6, who made the first version of the app.
 
 **Changed**
 
@@ -64,4 +65,4 @@ Bubble with more states, retry for failed dictations and theme colours.
 
 ## [0.1.0](https://github.com/SodaFMR/spix/tree/v0.1.0)
 
-Original code, under the name FreeFlow.
+Original app, made by [varo6](https://github.com/varo6) under the name FreeFlow.

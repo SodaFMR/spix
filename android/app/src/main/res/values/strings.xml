@@ -204,7 +204,7 @@
     <string name="action_open_github">Open GitHub</string>
     <string name="close">Close</string>
     <string name="privacy_body">The history and the statistics are stored only on this phone. The audio goes to Groq with your key and to no other server.</string>
-    <string name="version">Version %1$s. Based on FreeFlow, by Zach Latta, under the MIT license.</string>
+    <string name="version">Version %1$s. The first version of the app was made by varo6. It is based on FreeFlow, by Zach Latta, under the MIT license.</string>
 
     <!-- Bubble and notices -->
     <string name="bubble_dictate">Dictate</string>
