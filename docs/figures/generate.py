@@ -601,15 +601,14 @@ class Name:
 
     def __init__(self, font):
         face, buf = font._shape("Sp\u0131x", 144, 640, 104)
-        k, x, self.glyphs, boxes = 100 / font.upem, 0, [], []
+        k, x, self.letters, boxes = 100 / font.upem, 0, "", []
         for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
             pen = SVGPathPen(None, ntos=n)
             face.draw_glyph_with_pen(info.codepoint, TransformPen(pen, (k, 0, 0, -k, x, 0)))
-            self.glyphs.append(pen.getCommands())
+            self.letters += pen.getCommands()
             e = face.get_glyph_extents(info.codepoint)
             boxes.append((x + e.x_bearing * k, -e.y_bearing * k, x + (e.x_bearing + e.width) * k, -(e.y_bearing + e.height) * k))
             x += pos.x_advance * k + .8
-        self.letters = "".join(self.glyphs)
         i = boxes[2]
         self.cx, self.cy = (i[0] + i[2]) / 2, i[1] - self.GAP - self.R
         self.left, self.right = boxes[0][0], boxes[3][2]
@@ -658,8 +657,9 @@ class Name:
 """
 
     def banner(self, w=1012, h=280):
-        """The head of the README, black in both themes. The bubble of the launcher icon listens, shrinks into the dot of the
-        i, and the letters come out of it. Without animation there is only the name."""
+        """The head of the README, black in both themes. The bubble of the launcher icon is the dot of the i seen
+        from up close. It listens, and then the view moves away until the whole name fits. Without animation there is only
+        the name."""
         t, k, tl = THEMES["dark"], 1.5, Timeline(13)
         x = w / 2 - k * (self.left + self.right) / 2
         # The eye centres the letters, not the descender of the p or the dot
@@ -669,17 +669,13 @@ class Name:
 
         def place(u):
             return f"transform:translate({n((w / 2 - cx) * (1 - u))}px,{n((h / 2 - cy) * (1 - u))}px) scale({far + (1 - far) * u:.3f})"
-        tl.add("fly", [(0, place(0))] + [(shrink + s, place(u)) for s, u in spring(.72, .26)] + [(back + s, place(1 - u)) for s, u in spring(.6)] + [(tl.total, place(0))])
+        tl.add("fly", [(0, place(0))] + [(shrink + s, place(u)) for s, u in spring(1.15, .1)] + [(back + s, place(1 - u)) for s, u in spring(.8)] + [(tl.total, place(0))])
         tl.add("icon", [(0, "opacity:1"), (shrink, "opacity:1", "ease-in-out"), (shrink + .32, "opacity:0"), (back + .05, "opacity:0", "ease-in-out"), (back + .4, "opacity:1"), (tl.total, "opacity:1")], "opacity:0")
         voice = [0, .3, .85, .5, .2, .7, 1, .6, .25, 0]
         tl.add("voice", [(.3 + i * .2, f"opacity:{v}", "ease-in-out") for i, v in enumerate(voice)], "opacity:0")
-        # The letters come into focus in their place, from the i outwards
-        letters = ""
-        for i, (glyph, wait) in enumerate(zip(self.glyphs, (.56, .42, .3, .42))):
-            blurred, sharp = "opacity:0;filter:blur(9px);transform:scale(.86)", "opacity:1;filter:blur(0px);transform:scale(1)"
-            tl.add(f"l{i}", [(0, blurred), (shrink + wait, blurred, "cubic-bezier(.22,.8,.25,1)"), (shrink + wait + .95, sharp),
-                            (back - .3, sharp, "cubic-bezier(.5,0,.75,.4)"), (back + .12, blurred), (tl.total, blurred)], "transform-box:fill-box;transform-origin:center")
-            letters += f'<path class="l{i}" d="{glyph}"/>'
+        # The four letters are one piece, in the same view as the dot
+        away, near = "opacity:1;filter:blur(0px)", "opacity:0;filter:blur(5px)"
+        tl.add("name", [(0, near), (shrink + .12, near, "cubic-bezier(.3,0,.3,1)"), (shrink + .95, away), (back, away, "cubic-bezier(.5,0,.8,.6)"), (back + .3, near), (tl.total, near)])
 
         stops = "".join(f'<stop offset="{at}" stop-color="{t[c]}" stop-opacity="{o}"/>' for at, c, o in ((0, "glow1", .6), (.5, "glow1", .85), (1, "glow2", 1)))
         dot = (f'<g transform="scale({k}) translate({n(-self.cx)} {n(-self.cy)})"><path fill="{t["bg"]}" d="{self.circle()}"/><path fill="url(#g)" d="{self.circle()}"/>'
@@ -688,9 +684,9 @@ class Name:
         light = (f'<g class="voice" transform="scale({n(d / 36)})"><circle r="18" fill="url(#loud)"/>'
                  f'<g mask="url(#side)"><g fill="{BOTH["glow4"]}" clip-path="url(#disc)">{dots}</g></g></g>')
         css = ":root{%s}" % ";".join(f"--{name}:{t[name]}" for name in ("bg", "text", "glow1", "glow2", "glow3", "glow4")) + MOVES.split("@keyframes pass")[0] + "".join(tl.css)
-        return svg(w, h, "Spix", css, f'<defs><radialGradient id="g">{stops}</radialGradient><clipPath id="o"><path d="{self.circle()}"/></clipPath></defs>'
-                   f'<rect width="{w}" height="{h}" rx="28" fill="{t["bg"]}"/><g fill="{t["text"]}" transform="translate({n(x)} {n(y)}) scale({k})">{letters}</g>'
-                   f'<g transform="translate({n(cx)} {n(cy)})"><g class="fly">{dot}<g class="icon">{chip(0, 0, d, BOTH)}{light}{icon("mic", 0, 0, d * .6, t["text"])}</g></g></g>')
+        return svg(w, h, "Spix", css, f'<defs><radialGradient id="g">{stops}</radialGradient><clipPath id="o"><path d="{self.circle()}"/></clipPath>'
+                   f'<clipPath id="page"><rect width="{w}" height="{h}" rx="28"/></clipPath></defs><rect width="{w}" height="{h}" rx="28" fill="{t["bg"]}"/>'
+                   f'<g clip-path="url(#page)"><g transform="translate({n(cx)} {n(cy)})"><g class="fly"><g transform="scale({k}) translate({n(-self.cx)} {n(-self.cy)})"><path class="name" fill="{t["text"]}" d="{self.letters}"/></g>{dot}<g class="icon">{chip(0, 0, d, BOTH)}{light}{icon("mic", 0, 0, d * .6, t["text"])}</g></g></g></g>')
 
 
 def main():
