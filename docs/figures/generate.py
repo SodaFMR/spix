@@ -121,6 +121,14 @@ class Timeline:
         self.add(name, frames, "opacity:0" if hidden_base else "")
 
 
+def spring(seconds, bounce=0., steps=22):
+    """(second, position) of a spring that goes from 0 to 1. With bounce it passes the end a little and comes back."""
+    z, w = 1 - bounce, 2 * math.pi / seconds
+    wd, end = w * math.sqrt(max(1e-6, 1 - z * z)), seconds * 1.5
+    at = lambda s: 1 - math.exp(-z * w * s) * (math.cos(wd * s) + z * w / wd * math.sin(wd * s))
+    return [(end * i / steps, at(end * i / steps) if i < steps else 1) for i in range(steps + 1)]
+
+
 def svg(w, h, title, css, body):
     body = defs(body) + body
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n(w)} {n(h)}" width="{n(w)}" height="{n(h)}" role="img">'
@@ -657,19 +665,20 @@ class Name:
         # The eye centres the letters, not the descender of the p or the dot
         y = h / 2 + k * 30
         cx, cy, d = x + k * self.cx, y + k * self.cy, 2 * k * self.R
-        shrink, back, move = 2.2, 12, .9
+        shrink, back, far = 2.2, 12, 184 / d
 
-        big, small = f"transform:translate({n(w / 2 - cx)}px,{n(h / 2 - cy)}px) scale({n(184 / d)})", "transform:translate(0px,0px) scale(1)"
-        tl.add("fly", [(0, big), (shrink, big, EMPHASIZED), (shrink + move, small), (back, small, EMPHASIZED), (back + move, big), (tl.total, big)])
-        tl.add("icon", [(0, "opacity:1"), (shrink + .1, "opacity:1"), (shrink + .45, "opacity:0"), (back + .05, "opacity:0"), (back + .4, "opacity:1"), (tl.total, "opacity:1")], "opacity:0")
+        def place(u):
+            return f"transform:translate({n((w / 2 - cx) * (1 - u))}px,{n((h / 2 - cy) * (1 - u))}px) scale({far + (1 - far) * u:.3f})"
+        tl.add("fly", [(0, place(0))] + [(shrink + s, place(u)) for s, u in spring(.72, .26)] + [(back + s, place(1 - u)) for s, u in spring(.6)] + [(tl.total, place(0))])
+        tl.add("icon", [(0, "opacity:1"), (shrink, "opacity:1", "ease-in-out"), (shrink + .32, "opacity:0"), (back + .05, "opacity:0", "ease-in-out"), (back + .4, "opacity:1"), (tl.total, "opacity:1")], "opacity:0")
         voice = [0, .3, .85, .5, .2, .7, 1, .6, .25, 0]
         tl.add("voice", [(.3 + i * .2, f"opacity:{v}", "ease-in-out") for i, v in enumerate(voice)], "opacity:0")
-        # Each letter starts next to the i, and the nearest ones come out first
+        # The letters come into focus in their place, from the i outwards
         letters = ""
-        for i, (glyph, dx, dy, wait) in enumerate(zip(self.glyphs, (64, 30, 0, -34), (0, 0, -16, 0), (.5, .38, .26, .38))):
-            near, far = f"opacity:0;transform:translate({dx}px,{dy}px)", "opacity:1;transform:translate(0px,0px)"
-            tl.add(f"l{i}", [(0, near), (shrink + wait, near, EMPHASIZED), (shrink + wait + .15, "opacity:1"), (shrink + wait + .8, far),
-                            (back - .25, far, "cubic-bezier(.3,0,.8,.15)"), (back, "opacity:1"), (back + .08, near), (tl.total, near)])
+        for i, (glyph, wait) in enumerate(zip(self.glyphs, (.56, .42, .3, .42))):
+            blurred, sharp = "opacity:0;filter:blur(9px);transform:scale(.86)", "opacity:1;filter:blur(0px);transform:scale(1)"
+            tl.add(f"l{i}", [(0, blurred), (shrink + wait, blurred, "cubic-bezier(.22,.8,.25,1)"), (shrink + wait + .95, sharp),
+                            (back - .3, sharp, "cubic-bezier(.5,0,.75,.4)"), (back + .12, blurred), (tl.total, blurred)], "transform-box:fill-box;transform-origin:center")
             letters += f'<path class="l{i}" d="{glyph}"/>'
 
         stops = "".join(f'<stop offset="{at}" stop-color="{t[c]}" stop-opacity="{o}"/>' for at, c, o in ((0, "glow1", .6), (.5, "glow1", .85), (1, "glow2", 1)))
