@@ -90,7 +90,9 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. Without a
 
 ## Contributing
 
-Problems and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). [CONTRIBUTING.md](CONTRIBUTING.md) describes the code, how to test a change, and how to add a language or a colour.
+Problems and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). [CONTRIBUTING.md](CONTRIBUTING.md) describes the code, how to test a change, and how to add a language or a colour. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+Security problems are reported in private, as [SECURITY.md](SECURITY.md) explains.
 
 ## Credits
 

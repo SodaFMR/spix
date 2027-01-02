@@ -1,6 +1,8 @@
 # Contributing
 
-Problems and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). In the app, Settings has “Report a problem”, which opens the form with the details of the phone filled in.
+Problems and proposals go in [Issues](https://github.com/SodaFMR/spix/issues). In the app, Settings has “Report a problem”, which opens the form with the details of the phone filled in. Security problems are reported in private, as [SECURITY.md](SECURITY.md) explains.
+
+Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Build and check
 

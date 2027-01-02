@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/SodaFMR/spix/security/advisories/new
+    about: Only you and the people who maintain Spix can read the report.
