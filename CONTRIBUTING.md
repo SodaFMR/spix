@@ -14,6 +14,18 @@ cd android
 
 The debug build is called `es.ryoukai.spix.debug`, so it can be installed next to the published one. GitHub runs the tests, lint and the release build on every pull request.
 
+## Code
+
+| Package | Contents |
+| :-- | :-- |
+| `audio` | Recording in AAC, 16 kHz, mono |
+| `core` | Text processing and other logic that runs without Android, with unit tests |
+| `data` | Settings, encrypted key, history, statistics and pending audio |
+| `dictation` | Transcription, cleanup and retries |
+| `groq` | HTTP client and usage limits |
+| `service` | Accessibility service, bubble and text entry |
+| `ui` | Screens |
+
 ## Pull requests
 
 - Explain in the description what changes for the person who uses the app.
@@ -35,4 +47,4 @@ The texts are in [`values/strings.xml`](android/app/src/main/res/values/strings.
 
 [`palettes.py`](android/palettes.py) writes the eleven palettes. To add one, add its hue to that file and to [`Palette.kt`](android/app/src/main/java/es/ryoukai/spix/core/Palette.kt), and its name to the texts.
 
-[`docs/figures/generate.py`](docs/figures/generate.py) writes the figures of the README, the launcher icon and the name at the top of the app.
+[`docs/figures/generate.py`](docs/figures/generate.py) writes the figures of the README and of the pages in [`docs`](docs), the launcher icon and the name at the top of the app.
