@@ -30,7 +30,7 @@ When a keyboard is open, Spix places a bubble with a microphone on it. Tap it to
 - **Text cleanup.** A second model removes filler words, fixes the punctuation and applies the corrections you make while speaking. It can be turned off.
 - **Languages.** Spix starts in the language of the phone. You can choose one of nine, or let Whisper detect it. A vocabulary list helps with names and brands. The interface is in English and Spanish.
 - **No server in between.** The audio goes from the phone to Groq with your key. There are no accounts and no usage reports.
-- **Small.** The APK is 197 kB and the only library is Kotlin's own. Nothing runs while the bubble is still.
+- **Small.** The APK is under 200 kB and the only library is Kotlin's own. Nothing runs while the bubble is still.
 - **Retries.** If the connection or Groq fails, the phone keeps the recording for 24 hours so that you can try again.
 - **History and statistics.** They are stored only on the phone, and each can be turned off.
 - **Colours.** Spix follows the palette of the phone, in light and dark mode, or one of eleven colours.
@@ -48,7 +48,7 @@ You need a phone with Android 8 or later and a free [Groq](https://console.groq.
 Android blocks parts of this for apps that do not come from a store. The app shows what to tap at each step, and the [installation guide](docs/installation.md) covers Play Protect, updates and how to check the APK.
 
 > [!IMPORTANT]
-> Version 1.0.0 does not install over 0.10.0 or earlier. Uninstall the old one first, which also deletes its key, history and statistics.
+> Versions from 1.0.0 on do not install over 0.10.0 or earlier. Uninstall the old one first, which also deletes its key, history and statistics.
 
 ## How it works
 

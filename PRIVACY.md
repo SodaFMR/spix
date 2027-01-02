@@ -1,6 +1,6 @@
 # Privacy
 
-Spix has no server, no accounts, no advertising and no usage reports. This page applies to version 1.0.0.
+Spix has no server, no accounts, no advertising and no usage reports. This page describes the latest version.
 
 ## What leaves the phone
 

@@ -22,7 +22,7 @@ On other brands, the service may be inside another list, and the option in step 
 Play Protect [blocks apps](https://developers.google.com/android/play-protect/warning-dev-guidance) that use the accessibility service when they are downloaded with a browser, a messaging app or a file manager. There are two ways to install Spix:
 
 - **On the phone.** Open Google Play, tap your profile picture, “Play Protect” and the settings icon, and turn off “Scan apps with Play Protect”. Install Spix and turn the scan on again. While it is off, Google does not check the apps you install.
-- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install Spix-1.0.0.apk`. This way is not one of the sources that Play Protect blocks.
+- **From a computer.** Turn on USB debugging on the phone, connect it and run `adb install` followed by the path of the APK. This way is not one of the sources that Play Protect blocks.
 
 On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devices/protect-your-galaxy-device-with-the-new-auto-blocker-feature/) also stops the installation. It is in Settings, Security and privacy.
 
@@ -32,7 +32,7 @@ On Samsung phones, [Auto Blocker](https://www.samsung.com/ie/support/mobile-devi
 
 ### From 0.10.0 or earlier
 
-Since 1.0.0 the app is called `es.ryoukai.spix` inside Android and is signed with its own key. Earlier versions were `es.vidaqr.freeflow`, so 1.0.0 does not install over them. Uninstall the old one first. That also deletes its key, history and statistics.
+Since 1.0.0 the app is called `es.ryoukai.spix` inside Android and is signed with its own key. Earlier versions were `es.vidaqr.freeflow`, so later versions do not install over them. Uninstall the old one first. That also deletes its key, history and statistics.
 
 ### If there is another copy
 
